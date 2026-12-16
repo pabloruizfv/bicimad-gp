@@ -4,10 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/utils/duration_formatters.dart';
-import '../../../shared/widgets/head_to_head_icon.dart';
+import '../../../app/theme.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../../shared/widgets/profile_avatar.dart';
 import '../../social/domain/social_profile.dart';
+import '../../engagement/domain/rematch.dart';
 import '../domain/head_to_head.dart';
+import 'head_to_head_arena.dart';
 
 enum _HeadToHeadFilter { all, wins, draws, losses }
 
@@ -69,7 +72,7 @@ class _HeadToHeadScreenState extends ConsumerState<HeadToHeadScreen> {
         child: Padding(
           padding: EdgeInsets.all(28),
           child: Text(
-            'TodavÃ­a no tenÃ©is recorridos en comÃºn',
+            'Todavía no tenéis recorridos en común',
             textAlign: TextAlign.center,
           ),
         ),
@@ -80,6 +83,20 @@ class _HeadToHeadScreenState extends ConsumerState<HeadToHeadScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
         _HeadToHeadHeader(current: current, other: other, summary: summary),
+        if (easiestRematch(summary.entries) case final rematch?) ...[
+          const SizedBox(height: 10),
+          EntranceFadeSlide(
+            delay: const Duration(milliseconds: 2100),
+            child: _RematchCard(
+              entry: rematch,
+              otherName: other.displayName,
+              onTap: () => context.push(
+                '/route-history/${rematch.routeKey.originStationId}/'
+                '${rematch.routeKey.destinationStationId}?view=rankings&mode=community',
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         _HeadToHeadFilterBar(
           filter: _filter,
@@ -93,14 +110,18 @@ class _HeadToHeadScreenState extends ConsumerState<HeadToHeadScreen> {
             child: Center(child: Text('No hay recorridos en este filtro.')),
           )
         else
-          for (final entry in filtered)
-            _HeadToHeadEntryCard(
-              entry: entry,
-              current: current,
-              other: other,
-              onTap: () => context.push(
-                '/route-history/${entry.routeKey.originStationId}/'
-                '${entry.routeKey.destinationStationId}?view=rankings&mode=community',
+          for (final (index, entry) in filtered.indexed)
+            EntranceFadeSlide(
+              key: ValueKey('h2h-${_filter.name}-$index'),
+              delay: Duration(milliseconds: 60 * index.clamp(0, 8)),
+              child: _HeadToHeadEntryCard(
+                entry: entry,
+                current: current,
+                other: other,
+                onTap: () => context.push(
+                  '/route-history/${entry.routeKey.originStationId}/'
+                  '${entry.routeKey.destinationStationId}?view=rankings&mode=community',
+                ),
               ),
             ),
       ],
@@ -134,131 +155,270 @@ class _HeadToHeadHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final scoreColor = summary.wins > summary.losses
-        ? Colors.green.shade700
+    final textTheme = Theme.of(context).textTheme;
+    final leader = summary.wins > summary.losses
+        ? ArenaLeader.current
         : summary.losses > summary.wins
-        ? const Color(0xFF8B1E2D)
-        : colors.onSurfaceVariant;
+        ? ArenaLeader.other
+        : ArenaLeader.none;
+    final (verdict, verdictColor) = switch (leader) {
+      ArenaLeader.current => ('Vas por delante', AppPalette.success),
+      ArenaLeader.other => (
+        '${other.displayName} te lleva ventaja',
+        AppPalette.danger,
+      ),
+      ArenaLeader.none => ('Empate técnico', AppPalette.textMuted),
+    };
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 18, 14, 20),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: _person(current, align: CrossAxisAlignment.start)),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 112,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const HeadToHeadIcon(
-                    key: ValueKey('head-to-head-header-icon'),
-                    width: 104,
-                    height: 52,
-                  ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _ScoreValue(
-                            value: summary.wins,
-                            emphasized: summary.wins > summary.losses,
-                            color: scoreColor,
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: Text(
-                              '\u2014',
-                              style: Theme.of(context).textTheme.headlineMedium
-                                  ?.copyWith(
-                                    color: scoreColor,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                            ),
-                          ),
-                          _ScoreValue(
-                            value: summary.losses,
-                            emphasized: summary.losses > summary.wins,
-                            color: scoreColor,
-                          ),
-                        ],
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HeadToHeadArena(
+            currentAvatar: current.avatarAsset,
+            otherAvatar: other.avatarAsset,
+            currentName: current.displayName,
+            otherName: other.displayName,
+            leader: leader,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: _person(
+                        context,
+                        name: 'Tú',
+                        username: current.username,
+                        color: HeadToHeadArena.currentColor,
+                        align: CrossAxisAlignment.start,
+                      ),
+                    ),
+                    _Scoreboard(summary: summary),
+                    Expanded(
+                      child: _person(
+                        context,
+                        name: other.displayName,
+                        username: other.username,
+                        color: HeadToHeadArena.otherColor,
+                        align: CrossAxisAlignment.end,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                EntranceFadeSlide(
+                  delay: const Duration(milliseconds: 1900),
+                  offset: const Offset(0, 8),
+                  child: DecoratedBox(
+                    key: const ValueKey('head-to-head-verdict'),
+                    decoration: BoxDecoration(
+                      color: verdictColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      child: Text(
+                        summary.draws == 0
+                            ? verdict
+                            : '$verdict · ${summary.draws} '
+                                  '${summary.draws == 1 ? 'empate' : 'empates'}',
+                        textAlign: TextAlign.center,
+                        style: textTheme.labelLarge?.copyWith(
+                          color: verdictColor,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Expanded(child: _person(other, align: CrossAxisAlignment.end)),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _person(SocialProfile profile, {required CrossAxisAlignment align}) {
+  Widget _person(
+    BuildContext context, {
+    required String name,
+    required String username,
+    required Color color,
+    required CrossAxisAlignment align,
+  }) {
+    final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: align,
       children: [
-        ProfileAvatar(assetPath: profile.avatarAsset, radius: 27),
-        const SizedBox(height: 5),
         Text(
-          profile.displayName,
+          name,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w800),
+          style: textTheme.titleMedium?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w900,
+          ),
         ),
         Text(
-          '@${profile.username}',
+          '@$username',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 12),
+          style: textTheme.bodySmall?.copyWith(color: AppPalette.textMuted),
         ),
       ],
     );
   }
 }
 
-class _ScoreValue extends StatelessWidget {
-  const _ScoreValue({
-    required this.value,
-    required this.emphasized,
-    required this.color,
+/// Llamada a la acción: la ruta más fácil para darle la vuelta al marcador.
+class _RematchCard extends StatelessWidget {
+  const _RematchCard({
+    required this.entry,
+    required this.otherName,
+    required this.onTap,
   });
 
-  final int value;
-  final bool emphasized;
-  final Color color;
+  final HeadToHeadEntry entry;
+  final String otherName;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '$value',
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontWeight: emphasized ? FontWeight.w900 : FontWeight.w600,
-            color: color,
+    final textTheme = Theme.of(context).textTheme;
+    final gap = -entry.differenceMilliseconds;
+    final message = gap == 0
+        ? 'Estáis empatados: un segundo menos y es tuya'
+        : 'Te ${gap == 1000 ? 'falta' : 'faltan'} '
+              '${_formatGap(gap)} para ganar a $otherName';
+    return Card(
+      key: const ValueKey('head-to-head-rematch'),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: bicimadArcadeYellow.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.sports_score_rounded,
+                  color: bicimadArcadeYellow,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tu revancha más fácil',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: AppPalette.textMuted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${entry.originStationName} → '
+                      '${entry.destinationStationName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      message,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: bicimadArcadeYellow,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppPalette.textMuted),
+            ],
           ),
         ),
-        SizedBox(
-          width: emphasized ? 28 : 0,
-          height: 3,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: emphasized ? color : Colors.transparent,
-              borderRadius: BorderRadius.circular(99),
-            ),
+      ),
+    );
+  }
+
+  static String _formatGap(int milliseconds) {
+    final seconds = milliseconds / 1000;
+    if (seconds >= 60) return formatDurationSeconds(seconds.round());
+    if (milliseconds % 1000 == 0) return '${seconds.round()} s';
+    return '${seconds.toStringAsFixed(1).replaceAll('.', ',')} s';
+  }
+}
+
+class _Scoreboard extends StatelessWidget {
+  const _Scoreboard({required this.summary});
+
+  final HeadToHeadSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(
+      context,
+    ).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w900, height: 1);
+    String whole(double value) => value.round().toString();
+    return Semantics(
+      label: '${summary.wins} ganados, ${summary.losses} perdidos',
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CountUpText(
+                key: const ValueKey('head-to-head-wins'),
+                value: summary.wins.toDouble(),
+                format: whole,
+                delay: const Duration(milliseconds: 1500),
+                duration: const Duration(milliseconds: 700),
+                style: style?.copyWith(
+                  color: summary.wins >= summary.losses
+                      ? AppPalette.text
+                      : AppPalette.textMuted,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  '–',
+                  style: style?.copyWith(color: AppPalette.outlineStrong),
+                ),
+              ),
+              CountUpText(
+                key: const ValueKey('head-to-head-losses'),
+                value: summary.losses.toDouble(),
+                format: whole,
+                delay: const Duration(milliseconds: 1500),
+                duration: const Duration(milliseconds: 700),
+                style: style?.copyWith(
+                  color: summary.losses >= summary.wins
+                      ? AppPalette.text
+                      : AppPalette.textMuted,
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -282,14 +442,32 @@ class _HeadToHeadFilterBar extends StatelessWidget {
       _HeadToHeadFilter.draws: 'Empates ${summary.draws}',
       _HeadToHeadFilter.losses: 'Perdidos ${summary.losses}',
     };
-    return SegmentedButton<_HeadToHeadFilter>(
-      segments: [
-        for (final value in _HeadToHeadFilter.values)
-          ButtonSegment(value: value, label: Text(labels[value]!)),
-      ],
-      selected: {filter},
-      onSelectionChanged: (values) => onChanged(values.first),
-      showSelectedIcon: false,
+    // Pastillas desplazables en vez de un control segmentado: caben siempre,
+    // aunque los números crezcan o la fuente del sistema sea grande.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final value in _HeadToHeadFilter.values)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                key: ValueKey('head-to-head-filter-${value.name}'),
+                label: Text(labels[value]!),
+                selected: filter == value,
+                showCheckmark: false,
+                onSelected: (_) => onChanged(value),
+                labelStyle: TextStyle(
+                  fontFamily: 'Roboto',
+                  fontWeight: FontWeight.w700,
+                  color: filter == value
+                      ? AppPalette.background
+                      : AppPalette.text,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -311,7 +489,7 @@ class _HeadToHeadEntryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final resultColor = switch (entry.result) {
-      HeadToHeadResult.win => Colors.green.shade700,
+      HeadToHeadResult.win => AppPalette.success,
       HeadToHeadResult.draw => colors.onSurfaceVariant,
       HeadToHeadResult.loss => colors.error,
     };
@@ -321,10 +499,13 @@ class _HeadToHeadEntryCard extends StatelessWidget {
         : '${difference > 0 ? '+' : '-'}${_formatDifference(difference.abs())}';
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: resultColor, width: 4)),
+          ),
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
