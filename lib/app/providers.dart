@@ -17,6 +17,7 @@ import '../features/authentication/data/real_bicimad_repository.dart';
 import '../features/authentication/data/technical_config_resolver.dart';
 import '../features/authentication/domain/bicimad_repository.dart';
 import '../features/authentication/domain/bicimad_session.dart';
+import '../features/authentication/domain/mpass_session.dart';
 import '../features/achievements/domain/achievement.dart';
 import '../features/achievements/domain/achievement_ranking.dart';
 import '../features/achievements/domain/achievement_service.dart';
@@ -43,6 +44,7 @@ import '../features/stations/data/station_catalog_repository.dart';
 import '../features/stations/data/terrain_elevation_repository.dart';
 import '../features/trips/data/legacy_route_model_repository.dart';
 import '../features/trips/data/local_community_repository.dart';
+import '../features/trips/data/mock_bicimad_data.dart';
 import '../features/trips/data/personal_trips_database.dart';
 import '../features/trips/application/trip_history_sync_service.dart';
 import '../features/trips/domain/community_repository.dart';
@@ -260,6 +262,12 @@ final socialAuthControllerProvider =
       ref.listen<AuthState>(authControllerProvider, (previous, next) {
         final session = next.session;
         final email = next.rememberedEmail;
+        if (next.isDemo) {
+          if (previous?.isAuthenticated == true) {
+            unawaited(controller.resetAfterMpassLogout());
+          }
+          return;
+        }
         if (next.isAuthenticated && session != null && email != null) {
           if (controller.isOtpFlowActiveFor(email)) {
             return;
@@ -716,6 +724,7 @@ class AuthState {
     required this.syncProgress,
     required this.errorMessage,
     required this.rememberedEmail,
+    this.isDemo = false,
   });
 
   const AuthState.initial()
@@ -727,7 +736,8 @@ class AuthState {
       isSyncing = false,
       syncProgress = null,
       errorMessage = null,
-      rememberedEmail = null;
+      rememberedEmail = null,
+      isDemo = false;
 
   const AuthState.unauthenticated({this.rememberedEmail, String? error})
     : gateStatus = AuthGateStatus.unauthenticated,
@@ -737,7 +747,8 @@ class AuthState {
       isLoading = false,
       isSyncing = false,
       syncProgress = null,
-      errorMessage = error;
+      errorMessage = error,
+      isDemo = false;
 
   final AuthGateStatus gateStatus;
   final BicimadSession? session;
@@ -748,6 +759,7 @@ class AuthState {
   final TripHistorySyncProgress? syncProgress;
   final String? errorMessage;
   final String? rememberedEmail;
+  final bool isDemo;
 
   bool get isAuthenticated => gateStatus == AuthGateStatus.authenticated;
 
@@ -769,6 +781,7 @@ class AuthState {
     String? rememberedEmail,
     bool clearError = false,
     bool clearSyncProgress = false,
+    bool? isDemo,
   }) {
     return AuthState(
       gateStatus: gateStatus ?? this.gateStatus,
@@ -782,6 +795,7 @@ class AuthState {
           : syncProgress ?? this.syncProgress,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
       rememberedEmail: rememberedEmail ?? this.rememberedEmail,
+      isDemo: isDemo ?? this.isDemo,
     );
   }
 }
@@ -840,6 +854,43 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void> login({required String email, required String password}) async {
     BicimadDiagnostics.log('auth', 'submit_started');
     state = state.copyWith(isLoading: true, clearError: true);
+    if (email.trim().toLowerCase() == 'test' && password == 'test') {
+      try {
+        final session = MpassSession(
+          accessToken: 'demo-access-token',
+          idUser: 'demo-test-user',
+          tokenSecExpiration: 86400,
+          obtainedAt: _now(),
+        );
+        final user = await _communityRepository.createOrRecoverUser(
+          externalUserId: session.externalUserId,
+        );
+        final demoTrips = mockTrips
+            .where((trip) => trip.userId == mockCurrentUserId)
+            .map((trip) => trip.copyWith(userId: session.externalUserId))
+            .toList(growable: false);
+        await _communityRepository.replaceMyTrips(demoTrips);
+        state = AuthState(
+          gateStatus: AuthGateStatus.authenticated,
+          session: session,
+          user: user.copyWith(displayName: 'Usuario demo'),
+          lastSyncAt: _now(),
+          isLoading: false,
+          isSyncing: false,
+          syncProgress: null,
+          errorMessage: null,
+          rememberedEmail: 'test',
+          isDemo: true,
+        );
+        _onTripDataChanged?.call();
+      } catch (error) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: _safeErrorMessage(error),
+        );
+      }
+      return;
+    }
     BicimadSession? session;
     CommunityUser? user;
     try {
@@ -1011,6 +1062,9 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<void> synchronizeTrips() async {
+    if (state.isDemo) {
+      return;
+    }
     final session = state.session;
     if (session == null || state.isSyncing) {
       return;
@@ -1076,6 +1130,12 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<bool> deleteMyAccount() async {
+    if (state.isDemo) {
+      state = state.copyWith(
+        errorMessage: 'La cuenta demo no se puede eliminar.',
+      );
+      return false;
+    }
     if (state.isLoading || state.isSyncing) {
       return false;
     }

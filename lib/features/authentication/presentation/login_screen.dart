@@ -179,6 +179,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           label: const Text('Entrar con MPass'),
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: authState.isLoading ? null : _demoLogin,
+                        icon: const Icon(Icons.visibility_outlined),
+                        label: const Text('Probar la app sin cuenta'),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Modo demo: usuario test · contraseña test',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -200,6 +214,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     await ref
         .read(authControllerProvider.notifier)
         .login(email: email, password: password);
+    if (mounted) {
+      _passwordController.clear();
+    }
+  }
+
+  Future<void> _demoLogin() async {
+    await ref
+        .read(authControllerProvider.notifier)
+        .login(email: 'test', password: 'test');
     if (mounted) {
       _passwordController.clear();
     }

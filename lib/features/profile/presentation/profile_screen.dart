@@ -174,18 +174,27 @@ class ProfileScreen extends ConsumerWidget {
               icon: const Icon(Icons.logout),
               label: const Text('Cerrar sesión'),
             ),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: authState.isLoading || authState.isSyncing
-                  ? null
-                  : () => _confirmAccountDeletion(context, ref),
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
-                foregroundColor: Theme.of(context).colorScheme.onError,
+            if (authState.isDemo) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Est\u00E1s usando una cuenta demo con viajes de ejemplo. No se publica ni se puede eliminar.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
-              icon: const Icon(Icons.delete_forever_outlined),
-              label: const Text('Eliminar mi cuenta'),
-            ),
+            ] else ...[
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: authState.isLoading || authState.isSyncing
+                    ? null
+                    : () => _confirmAccountDeletion(context, ref),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  foregroundColor: Theme.of(context).colorScheme.onError,
+                ),
+                icon: const Icon(Icons.delete_forever_outlined),
+                label: const Text('Eliminar mi cuenta'),
+              ),
+            ],
             const SizedBox(height: 16),
             _AppUpdateSettingsCard(
               state: updateState,
