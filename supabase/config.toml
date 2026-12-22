@@ -25,3 +25,7 @@ enable_signup = true
 enable_signup = true
 double_confirm_changes = true
 enable_confirmations = false
+
+[functions.refresh-madrid-rain]
+# Accept current Auth tokens and validate them with Supabase Auth in the function.
+verify_jwt = false

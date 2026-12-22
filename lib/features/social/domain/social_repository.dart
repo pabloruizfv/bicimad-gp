@@ -69,6 +69,7 @@ abstract interface class SocialRepository {
   Future<void> upsertOwnTrips(List<Trip> trips);
 
   Future<List<UserAchievement>> getUserAchievements(String userId);
+  Future<Set<RainyJourneyTime>> getOwnRainyJourneys();
 
   Future<AchievementCommunityRanking> getAchievementRanking(String categoryId);
 

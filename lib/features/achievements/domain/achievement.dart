@@ -44,6 +44,7 @@ enum AchievementProgressRule {
   nightTrips,
   exploredRoutes,
   climbingTrips,
+  rainTrips,
 }
 
 const fastTripSpeedThresholdKmh = 14.0;
@@ -358,6 +359,40 @@ const climbingTripsAchievement = AchievementCategoryDefinition(
   ],
 );
 
+const rainTripsAchievement = AchievementCategoryDefinition(
+  id: 'rain_trips',
+  name: 'Neumáticos de lluvia',
+  description: 'Pedalea en las horas en que llueve o justo después.',
+  requirementUnitSingular: 'viaje con lluvia',
+  requirementUnit: 'viajes con lluvia',
+  lockedAssetPath: 'assets/badges/rain_trips/badge_rain_trip_locked.svg',
+  rule: AchievementProgressRule.rainTrips,
+  levels: [
+    AchievementLevelDefinition(
+      id: AchievementLevelId.graphite,
+      threshold: 1,
+      assetPath: 'assets/badges/rain_trips/badge_rain_trip_1_graphite.svg',
+    ),
+    AchievementLevelDefinition(
+      id: AchievementLevelId.bronze,
+      threshold: 5,
+      assetPath: 'assets/badges/rain_trips/badge_rain_trip_5_bronze.svg',
+    ),
+    AchievementLevelDefinition(
+      id: AchievementLevelId.silver,
+      threshold: 20,
+      assetPath: 'assets/badges/rain_trips/badge_rain_trip_20_silver.svg',
+    ),
+    AchievementLevelDefinition(
+      id: AchievementLevelId.gold,
+      threshold: 50,
+      assetPath: 'assets/badges/rain_trips/badge_rain_trip_50_gold.svg',
+    ),
+  ],
+);
+
+typedef RainyJourneyTime = ({DateTime startedAt, DateTime endedAt});
+
 const achievementCatalog = [
   pitStopsAchievement,
   fastTripsAchievement,
@@ -367,6 +402,7 @@ const achievementCatalog = [
   nightTripsAchievement,
   exploredRoutesAchievement,
   climbingTripsAchievement,
+  rainTripsAchievement,
 ];
 
 class UserAchievement {

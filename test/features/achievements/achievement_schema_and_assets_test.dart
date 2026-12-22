@@ -14,7 +14,7 @@ void main() {
           'badge_base_bronze.svg',
     ];
 
-    expect(paths, hasLength(11));
+    expect(paths, hasLength(12));
     for (final path in paths) {
       final svg = File(path).readAsStringSync();
       expect(svg, contains('#E4B487'), reason: path);

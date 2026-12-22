@@ -294,6 +294,26 @@ class SupabaseSocialRepository implements SocialRepository {
   }
 
   @override
+  Future<Set<RainyJourneyTime>> getOwnRainyJourneys() async {
+    _requireUserId();
+    try {
+      await client.functions
+          .invoke('refresh-madrid-rain')
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // The app can show previously classified journeys during weather outages.
+    }
+    final result = await client.rpc('get_own_rainy_journeys');
+    return {
+      for (final row in _mapsFromResult(result))
+        (
+          startedAt: DateTime.parse(_requiredString(row['started_at'])).toUtc(),
+          endedAt: DateTime.parse(_requiredString(row['ended_at'])).toUtc(),
+        ),
+    };
+  }
+
+  @override
   Future<AchievementCommunityRanking> getAchievementRanking(
     String categoryId,
   ) async {
@@ -656,6 +676,9 @@ class UnavailableSocialRepository implements SocialRepository {
   @override
   Future<List<UserAchievement>> getUserAchievements(String userId) async =>
       _unavailable();
+
+  @override
+  Future<Set<RainyJourneyTime>> getOwnRainyJourneys() async => _unavailable();
   @override
   Future<AchievementCommunityRanking> getAchievementRanking(
     String categoryId,

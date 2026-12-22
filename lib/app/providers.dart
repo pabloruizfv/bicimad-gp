@@ -294,8 +294,14 @@ final ownAchievementProgressProvider = FutureProvider<List<AchievementProgress>>
     );
     final repository = ref.watch(socialRepositoryProvider);
     var persisted = const <UserAchievement>[];
+    var rainyJourneys = const <RainyJourneyTime>{};
     final userId = repository.currentUserId;
     if (repository.hasSession && userId != null) {
+      try {
+        rainyJourneys = await repository.getOwnRainyJourneys();
+      } catch (_) {
+        // The weather service can be unavailable while other badges still load.
+      }
       try {
         persisted = await repository.getUserAchievements(userId);
       } catch (_) {
@@ -309,6 +315,7 @@ final ownAchievementProgressProvider = FutureProvider<List<AchievementProgress>>
           routeJourneys: [...journeys, ...stages],
           persisted: persisted,
           elevationCalculator: elevationCalculator,
+          rainyJourneys: rainyJourneys,
         );
   },
 );

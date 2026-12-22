@@ -11,6 +11,7 @@ class AchievementService {
     List<Trip>? routeJourneys,
     Iterable<UserAchievement> persisted = const [],
     TripElevationCalculator? elevationCalculator,
+    Set<RainyJourneyTime> rainyJourneys = const {},
   }) {
     final routes = routeJourneys ?? journeys;
     return [
@@ -21,6 +22,7 @@ class AchievementService {
           routes,
           persisted,
           elevationCalculator,
+          rainyJourneys,
         ),
     ];
   }
@@ -59,6 +61,7 @@ class AchievementService {
     List<Trip> routeJourneys,
     Iterable<UserAchievement> persisted,
     TripElevationCalculator? elevationCalculator,
+    Set<RainyJourneyTime> rainyJourneys,
   ) {
     return switch (definition.rule) {
       AchievementProgressRule.pitStops => _evaluatePitStops(
@@ -107,6 +110,18 @@ class AchievementService {
               journey.netElevationMeters;
           return meetsClimbingTripThreshold(netElevation) ? 1 : 0;
         },
+      ),
+      AchievementProgressRule.rainTrips => _evaluateJourneyContributions(
+        definition,
+        journeys,
+        persisted,
+        contribution: (journey) =>
+            rainyJourneys.contains((
+              startedAt: journey.startedAt.toUtc(),
+              endedAt: journey.endedAt.toUtc(),
+            ))
+            ? 1
+            : 0,
       ),
     };
   }

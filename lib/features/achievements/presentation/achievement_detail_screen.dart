@@ -346,6 +346,7 @@ String _emptyRelatedMessage(AchievementProgressRule rule) => switch (rule) {
   AchievementProgressRule.exploredRoutes => 'Aún no hay rutas exploradas.',
   AchievementProgressRule.climbingTrips =>
     'Aún no hay viajes con más de 50 m de subida neta.',
+  AchievementProgressRule.rainTrips => 'Aún no hay viajes con lluvia.',
 };
 
 String _routeKey(Trip trip) =>

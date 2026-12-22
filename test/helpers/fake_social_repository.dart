@@ -204,6 +204,9 @@ class FakeSocialRepository implements SocialRepository {
   }
 
   @override
+  Future<Set<RainyJourneyTime>> getOwnRainyJourneys() async => const {};
+
+  @override
   Future<AchievementCommunityRanking> getAchievementRanking(
     String categoryId,
   ) async {

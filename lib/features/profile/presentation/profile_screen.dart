@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/link.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/config/app_identity.dart';
@@ -202,6 +203,18 @@ class ProfileScreen extends ConsumerWidget {
                   );
                 }
               },
+            ),
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Link(
+                uri: Uri.https('open-meteo.com', '/en/licence'),
+                builder: (context, followLink) => TextButton.icon(
+                  onPressed: followLink,
+                  icon: const Icon(Icons.cloud_outlined),
+                  label: const Text('Datos meteorológicos de Open-Meteo'),
+                ),
+              ),
             ),
           ],
         ),
