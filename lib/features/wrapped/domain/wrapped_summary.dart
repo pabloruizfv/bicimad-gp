@@ -1,4 +1,5 @@
 import '../../../core/utils/decimal_amount.dart';
+import '../../achievements/domain/achievement.dart';
 import '../../trips/domain/trip.dart';
 import 'station_district_lookup.dart';
 
@@ -34,6 +35,7 @@ class WrappedSummary {
     required this.activeDays,
     required this.longestStreakDays,
     required this.climbedMeters,
+    required this.climbingTrips,
     required this.distinctStations,
     required this.distinctRoutes,
     required this.nightTrips,
@@ -65,6 +67,7 @@ class WrappedSummary {
   final int activeDays;
   final int longestStreakDays;
   final double climbedMeters;
+  final int climbingTrips;
   final int distinctStations;
   final int distinctRoutes;
   final int nightTrips;
@@ -94,6 +97,9 @@ class WrappedSummary {
   bool get isEmpty => totalTrips == 0;
 
   int get dayTrips => totalTrips - nightTrips;
+
+  double get climbingTripShare =>
+      totalTrips == 0 ? 0 : climbingTrips / totalTrips;
 
   double? get averageTripSeconds =>
       totalTrips == 0 ? null : totalDurationSeconds / totalTrips;
@@ -149,6 +155,7 @@ class WrappedSummary {
     var duration = 0;
     var longest = 0;
     var climbed = 0.0;
+    var climbingTrips = 0;
     var night = 0;
     var early = 0;
     var winter = 0;
@@ -167,6 +174,9 @@ class WrappedSummary {
           netElevationOf?.call(journey) ?? journey.netElevationMeters;
       if (elevation != null && elevation > 0) {
         climbed += elevation;
+        if (meetsClimbingTripThreshold(elevation)) {
+          climbingTrips++;
+        }
       }
       if (isNightHour(local.hour)) {
         night += 1;
@@ -242,6 +252,7 @@ class WrappedSummary {
       activeDays: days.length,
       longestStreakDays: _longestStreak(days),
       climbedMeters: climbed,
+      climbingTrips: climbingTrips,
       distinctStations: stationCounts.length,
       distinctRoutes: routes.length,
       nightTrips: night,

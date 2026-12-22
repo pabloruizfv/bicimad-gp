@@ -99,11 +99,13 @@ class AchievementShowcase extends StatelessWidget {
   const AchievementShowcase({
     required this.badges,
     required this.onBadgeTap,
+    this.footer,
     super.key,
   });
 
   final List<AchievementBadgeViewData> badges;
   final ValueChanged<int> onBadgeTap;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -199,6 +201,10 @@ class AchievementShowcase extends StatelessWidget {
                 ],
               ),
             ),
+            if (footer case final footer?) ...[
+              const Divider(height: 20),
+              footer,
+            ],
           ],
         ),
       ),

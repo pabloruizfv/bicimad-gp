@@ -7,6 +7,7 @@ import 'package:bicimad_social/features/wrapped/domain/wrapped_extras.dart';
 import 'package:bicimad_social/features/wrapped/domain/wrapped_network.dart';
 import 'package:bicimad_social/features/wrapped/domain/wrapped_report.dart';
 import 'package:bicimad_social/features/wrapped/domain/wrapped_summary.dart';
+import 'package:bicimad_social/features/wrapped/presentation/wrapped_texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -280,6 +281,92 @@ void main() {
       expect(summary.averageTripSeconds, 600);
     });
 
+    test(
+      'el perfil ciclista usa los umbrales fijos de ruta, estaciones y velocidad',
+      () {
+        final routine = _summaryByRoute([5, 5, 5, 5]);
+        expect(WrappedArchetype.of(routine)?.style, WrappedRiderStyle.routine);
+        expect(
+          WrappedArchetype.of(_summaryByRoute([4, 4, 4, 4, 4]))?.style,
+          WrappedRiderStyle.urban,
+        );
+        final explorer = _summaryByRoute([2, 2, 2, 2, 2, 2, 2, 2, 2]);
+        expect(
+          WrappedArchetype.of(explorer)?.style,
+          WrappedRiderStyle.explorer,
+        );
+        expect(
+          WrappedArchetype.of(
+            _summaryByRoute([3, 3, 2, 2, 2, 2, 2, 2, 2]),
+          )?.style,
+          WrappedRiderStyle.urban,
+        );
+        final speedster = _summaryByRoute([4, 4, 4, 4, 4], duration: 360);
+        expect(
+          WrappedArchetype.of(speedster)?.style,
+          WrappedRiderStyle.speedster,
+        );
+        expect(
+          WrappedArchetype.of(
+            _summaryByRoute([4, 4, 4, 4, 4], duration: 361),
+          )?.style,
+          WrappedRiderStyle.urban,
+        );
+        expect(
+          wrappedArchetypeStatistic(WrappedRiderStyle.routine, routine),
+          'Hiciste 5 viajes por tu ruta favorita.',
+        );
+        expect(
+          wrappedArchetypeStatistic(WrappedRiderStyle.explorer, explorer),
+          'Pasaste por 10 estaciones distintas.',
+        );
+        expect(
+          wrappedArchetypeStatistic(WrappedRiderStyle.speedster, speedster),
+          'Pedaleaste a 10 km/h de media.',
+        );
+      },
+    );
+
+    test('Cabra montesa exige más del 8 % de viajes de Escalador', () {
+      final atThreshold = _summaryByRoute(
+        [5, 5, 5, 5, 5],
+        elevations: [80, 65, 50],
+      );
+      expect(atThreshold.climbingTrips, 2);
+      expect(WrappedArchetype.of(atThreshold)?.style, WrappedRiderStyle.urban);
+
+      final climber = _summaryByRoute(
+        [5, 4, 4, 4, 4],
+        elevations: [80, 65, 50, 45, null, -70],
+      );
+      expect(climber.climbingTrips, 2);
+      expect(WrappedArchetype.of(climber)?.style, WrappedRiderStyle.climber);
+      expect(
+        wrappedArchetypeStatistic(WrappedRiderStyle.climber, climber),
+        'En 2 viajes subiste más de 50 metros.',
+      );
+    });
+
+    test('el perfil ciclista elige el mayor exceso sobre su propio umbral', () {
+      final faster = _summaryByRoute([6, 4, 4, 3, 3], distance: 2200);
+      expect(WrappedArchetype.of(faster)?.style, WrappedRiderStyle.speedster);
+
+      final moreRoutine = _summaryByRoute([7, 4, 3, 3, 3], distance: 1800);
+      expect(
+        WrappedArchetype.of(moreRoutine)?.style,
+        WrappedRiderStyle.routine,
+      );
+    });
+
+    test('el perfil ciclista es urbano cuando ningún hábito destaca', () {
+      final summary = _summaryByRoute([4, 4, 4, 4, 4], distance: 1600);
+      expect(WrappedArchetype.of(summary)?.style, WrappedRiderStyle.urban);
+      expect(
+        wrappedArchetypeStatistic(WrappedRiderStyle.urban, summary),
+        'Hiciste 20 viajes en 1 día.',
+      );
+    });
+
     test('perfil ciclista, reto, podio y quiz', () {
       final summary = WrappedSummary.fromJourneys(
         year: 2026,
@@ -366,6 +453,32 @@ void main() {
     }
     expect(names.length, 22);
   });
+}
+
+WrappedSummary _summaryByRoute(
+  List<int> tripsPerRoute, {
+  List<double?> elevations = const [],
+  double distance = 1000,
+  int duration = 600,
+}) {
+  final elevationsByTrip = elevations.iterator;
+  return WrappedSummary.fromJourneys(
+    year: 2026,
+    journeys: [
+      for (final (route, trips) in tripsPerRoute.indexed)
+        for (var index = 0; index < trips; index++)
+          _trip(
+            '$route-$index',
+            DateTime(2026, 5, 1, 12),
+            origin: 'route-$route',
+            distance: distance,
+            duration: duration,
+            elevation: elevationsByTrip.moveNext()
+                ? elevationsByTrip.current
+                : null,
+          ),
+    ],
+  );
 }
 
 WrappedSummary _summaryWith({

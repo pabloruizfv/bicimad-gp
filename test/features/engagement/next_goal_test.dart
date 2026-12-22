@@ -22,7 +22,6 @@ void main() {
     ]);
     expect(goal?.definition.id, pitStopsAchievement.id);
     expect(goal?.remainingForNext, 2);
-    expect(nextGoalFraction(goal!), closeTo(0.8, 1e-9));
   });
 
   test('sin niveles pendientes no hay objetivo', () {

@@ -20,10 +20,3 @@ AchievementProgress? pickNextGoal(Iterable<AchievementProgress> progresses) {
   }
   return best;
 }
-
-/// Fracción (0..1) del camino hacia el siguiente nivel de [progress].
-double nextGoalFraction(AchievementProgress progress) {
-  final next = progress.nextLevel;
-  if (next == null || next.threshold <= 0) return 1;
-  return (progress.progress / next.threshold).clamp(0.0, 1.0);
-}

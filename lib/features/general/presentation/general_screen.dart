@@ -5,17 +5,20 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../../app/providers.dart';
+import '../../../app/theme.dart';
 import '../../../shared/widgets/carto_tile_layer.dart';
 import '../../../shared/widgets/async_state_view.dart';
 import '../../../shared/widgets/arcade_user_stats_card.dart';
 import '../../../shared/widgets/docking_station_icon.dart';
 import '../../../shared/widgets/menu_app_bar.dart';
 import '../../../shared/widgets/motion.dart';
+import '../../achievements/domain/achievement.dart';
 import '../../achievements/presentation/achievement_detail_screen.dart';
 import '../../achievements/presentation/achievement_showcase.dart';
 import '../../engagement/domain/next_goal.dart';
 import '../../engagement/presentation/engagement_cards.dart';
 import '../../trips/domain/trip_metrics.dart';
+import '../../wrapped/presentation/wrapped_entry.dart';
 import '../../wrapped/presentation/wrapped_screen.dart';
 import '../domain/station_usage.dart';
 import 'station_map_interaction.dart';
@@ -54,7 +57,9 @@ class GeneralScreen extends ConsumerWidget {
                 stationUsages == null || stationUsages.isEmpty
                 ? null
                 : stationUsages.first.station.name;
-            return ListView(
+            void openWrapped(int year) => context.push('/wrapped/$year');
+
+            final content = ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: [
                 ArcadeUserStatsCard(
@@ -91,63 +96,72 @@ class GeneralScreen extends ConsumerWidget {
                           initiallySelected: stationUsages.first,
                         ),
                 ),
-                const SizedBox(height: 10),
-                EntranceFadeSlide(
-                  delay: const Duration(milliseconds: 120),
-                  child: Builder(
-                    builder: (context) {
-                      final progresses = achievementsAsync.valueOrNull;
-                      final goal = progresses == null
-                          ? null
-                          : pickNextGoal(progresses);
-                      return EngagementRow(
-                        streak: streak,
-                        goal: goal,
-                        onGoalTap: goal == null
-                            ? null
-                            : () => Navigator.of(context).push<void>(
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      OwnAchievementDetailScreen(
-                                        progress: goal,
-                                        avatarAsset:
-                                            avatarAsync.valueOrNull ??
-                                            'assets/avatar/1.png',
-                                      ),
-                                ),
-                              ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (wrappedYear != null) ...[
-                  WrappedBanner(
-                    year: wrappedYear,
-                    onTap: () => context.push('/wrapped/$wrappedYear'),
-                  ),
+                if (streak != null || wrappedYear != null) ...[
                   const SizedBox(height: 10),
-                ],
-                achievementsAsync.when(
-                  data: (progresses) => AchievementShowcase(
-                    badges: [
-                      for (final progress in progresses)
-                        AchievementBadgeViewData.fromProgress(progress),
-                    ],
-                    onBadgeTap: (index) => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (context) => OwnAchievementDetailScreen(
-                          progress: progresses[index],
-                          avatarAsset:
-                              avatarAsync.valueOrNull ?? 'assets/avatar/1.png',
-                        ),
-                      ),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (streak != null)
+                          Expanded(
+                            child: EntranceFadeSlide(
+                              delay: const Duration(milliseconds: 120),
+                              child: StreakCard(streak: streak),
+                            ),
+                          ),
+                        if (streak != null && wrappedYear != null)
+                          const SizedBox(width: 10),
+                        if (wrappedYear != null)
+                          Expanded(
+                            child: WrappedBanner(
+                              year: wrappedYear,
+                              onTap: () => openWrapped(wrappedYear),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
+                ],
+                const SizedBox(height: 10),
+                achievementsAsync.when(
+                  data: (progresses) {
+                    final goal = pickNextGoal(progresses);
+                    void openAchievement(AchievementProgress progress) {
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (context) => OwnAchievementDetailScreen(
+                            progress: progress,
+                            avatarAsset:
+                                avatarAsync.valueOrNull ??
+                                'assets/avatar/1.png',
+                          ),
+                        ),
+                      );
+                    }
+
+                    return AchievementShowcase(
+                      badges: [
+                        for (final progress in progresses)
+                          AchievementBadgeViewData.fromProgress(progress),
+                      ],
+                      onBadgeTap: (index) => openAchievement(progresses[index]),
+                      footer: goal == null
+                          ? null
+                          : NextGoalTile(
+                              progress: goal,
+                              onTap: () => openAchievement(goal),
+                            ),
+                    );
+                  },
                   loading: () => const AchievementShowcaseLoading(),
                   error: (_, _) => const SizedBox.shrink(),
                 ),
               ],
+            );
+            return WrappedWelcome(
+              year: wrappedYear,
+              onOpen: openWrapped,
+              child: content,
             );
           },
         ),
@@ -538,8 +552,8 @@ class _StationMarkerBubble extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: isSelected
-                  ? Theme.of(context).colorScheme.secondary
-                  : Theme.of(context).colorScheme.primary,
+                  ? Theme.of(context).colorScheme.primary
+                  : bicimadSocialBlue,
               border: Border.all(
                 color: Colors.white,
                 width: isSelected ? 3 : 2,
@@ -710,27 +724,30 @@ class _SelectedStationPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final stationColor = theme.colorScheme.primary;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Theme.of(context).colorScheme.primary),
+        border: Border.all(color: stationColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            DockingStationIcon(color: Theme.of(context).colorScheme.primary),
+            DockingStationIcon(color: stationColor),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 showUsageCount
                     ? '${usage.station.name} - ${usage.uses} veces'
                     : usage.station.name,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w900),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: Colors.black87,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
           ],

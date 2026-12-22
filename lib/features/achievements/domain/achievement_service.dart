@@ -105,10 +105,7 @@ class AchievementService {
           final netElevation =
               elevationCalculator?.forTrip(journey).netMeters ??
               journey.netElevationMeters;
-          return netElevation != null &&
-                  netElevation > climbingTripElevationThresholdMeters
-              ? 1
-              : 0;
+          return meetsClimbingTripThreshold(netElevation) ? 1 : 0;
         },
       ),
     };

@@ -78,6 +78,14 @@ flutter:
     - assets/logo/bicimad_bikes_blue.png
     - assets/bases/bike_base.svg
     - assets/bases/head_to_head_base.svg
+    - assets/images/rajoy.png
+    - assets/images/fiel_a_su_ruta.png
+    - assets/images/explorador.png
+    - assets/images/cabra_montesa.png
+    - assets/images/cohete.png
+    - assets/images/ciclista_urbano.png
+    - assets/images/el-senor-de-los-anillos.png
+    - assets/cities/images/
     - assets/avatar/
     - assets/badges/pit_stops/
     - assets/badges/fast_trips/

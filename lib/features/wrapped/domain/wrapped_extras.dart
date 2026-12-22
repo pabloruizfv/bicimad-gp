@@ -18,15 +18,33 @@ class WrappedArchetype {
     final trips = summary.totalTrips;
     if (trips == 0) return null;
     final speed = summary.equivalentAverageSpeedKmh ?? 0;
-    final style = summary.roundTripRouteShare > 0.5
-        ? WrappedRiderStyle.routine
-        : summary.distinctStations / trips >= 0.5
-        ? WrappedRiderStyle.explorer
-        : summary.climbedMeters / trips >= 15
-        ? WrappedRiderStyle.climber
-        : speed >= 15
-        ? WrappedRiderStyle.speedster
-        : WrappedRiderStyle.urban;
+    const minimumRouteShare = 0.25;
+    const tripsPerDistinctStation = 1.8;
+    const minimumClimbingShare = 0.08;
+    const minimumSpeedKmh = 10.0;
+    final climbingShare = summary.climbingTripShare;
+    // Ratios compare how far each qualifying habit exceeds its own threshold.
+    final styleScores = [
+      (
+        WrappedRiderStyle.routine,
+        summary.roundTripRouteShare / minimumRouteShare,
+      ),
+      (
+        WrappedRiderStyle.explorer,
+        summary.distinctStations * tripsPerDistinctStation / trips,
+      ),
+      if (climbingShare > minimumClimbingShare)
+        (WrappedRiderStyle.climber, climbingShare / minimumClimbingShare),
+      (WrappedRiderStyle.speedster, speed / minimumSpeedKmh),
+    ];
+    var style = WrappedRiderStyle.urban;
+    var highestScore = 0.0;
+    for (final (candidate, score) in styleScores) {
+      if (score >= 1 && score > highestScore) {
+        style = candidate;
+        highestScore = score;
+      }
+    }
     final weekday = summary.favoriteWeekday;
     final time = summary.nightTrips / trips > 0.5
         ? WrappedRiderTime.night

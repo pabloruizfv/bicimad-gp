@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
-import '../../../app/theme.dart';
 import '../../../core/config/app_identity.dart';
 import '../../../shared/widgets/brand_backdrop.dart';
 import '../../../shared/widgets/motion.dart';
@@ -75,16 +74,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      step(
-                        2,
-                        Text(
-                          'Tus viajes en BiciMAD, en modo carrera.',
-                          textAlign: TextAlign.center,
-                          style: textTheme.bodyLarge?.copyWith(
-                            color: AppPalette.textMuted,
-                          ),
-                        ),
-                      ),
                       const RidingCyclistStrip(
                         height: 48,
                         delay: Duration(milliseconds: 250),

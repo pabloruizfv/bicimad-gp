@@ -1,46 +1,11 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../app/theme.dart';
 import '../../../shared/widgets/motion.dart';
 import '../../achievements/domain/achievement.dart';
-import '../domain/next_goal.dart';
+import '../../achievements/presentation/achievement_progress_track.dart';
 import '../domain/weekly_streak.dart';
-
-/// Fila de Mi Perfil con los dos motivos para volver: la racha semanal (un
-/// hábito que no quieres romper) y el siguiente objetivo (una meta cercana
-/// y concreta).
-class EngagementRow extends StatelessWidget {
-  const EngagementRow({
-    required this.streak,
-    required this.goal,
-    this.onGoalTap,
-    super.key,
-  });
-
-  final WeeklyStreak? streak;
-  final AchievementProgress? goal;
-  final VoidCallback? onGoalTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final streakCard = streak == null ? null : StreakCard(streak: streak!);
-    final goalCard = goal == null
-        ? null
-        : NextGoalCard(progress: goal!, onTap: onGoalTap);
-    if (streakCard == null && goalCard == null) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ?goalCard,
-        if (streakCard != null && goalCard != null) const SizedBox(height: 10),
-        ?streakCard,
-      ],
-    );
-  }
-}
 
 class StreakCard extends StatelessWidget {
   const StreakCard({required this.streak, super.key});
@@ -164,8 +129,8 @@ class _Flame extends StatelessWidget {
   }
 }
 
-class NextGoalCard extends StatelessWidget {
-  const NextGoalCard({required this.progress, this.onTap, super.key});
+class NextGoalTile extends StatelessWidget {
+  const NextGoalTile({required this.progress, this.onTap, super.key});
 
   final AchievementProgress progress;
   final VoidCallback? onTap;
@@ -175,122 +140,79 @@ class NextGoalCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final next = progress.nextLevel!;
     final remaining = progress.remainingForNext;
-    final fraction = nextGoalFraction(progress);
     final unit = remaining == 1
         ? progress.definition.requirementUnitSingular
         : progress.definition.requirementUnit;
     final message =
         'Te ${remaining == 1 ? 'falta' : 'faltan'} $remaining $unit '
         'para ${next.id.displayName}';
-    return Card(
-      key: const ValueKey('next-goal-card'),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Semantics(
-          button: onTap != null,
-          label: 'Próximo objetivo, ${progress.definition.name}. $message',
-          child: ExcludeSemantics(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-              child: Row(
-                children: [
-                  SizedBox.square(
-                    dimension: 54,
-                    child: Opacity(
-                      opacity: progress.currentLevel == null ? 0.55 : 1,
-                      child: SvgPicture.asset(
-                        next.assetPath,
-                        width: 54,
-                        height: 54,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Semantics(
+        button: onTap != null,
+        label: 'Próximo objetivo, ${progress.definition.name}. $message',
+        child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 54,
+                      child: Opacity(
+                        opacity: progress.currentLevel == null ? 0.55 : 1,
+                        child: SvgPicture.asset(
+                          next.assetPath,
+                          width: 54,
+                          height: 54,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Próximo objetivo',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: AppPalette.textMuted,
-                            fontWeight: FontWeight.w700,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Próximo objetivo',
+                            style: textTheme.labelMedium?.copyWith(
+                              color: AppPalette.textMuted,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        Text(
-                          progress.definition.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
+                          Text(
+                            progress.definition.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        _GoalBar(fraction: fraction),
-                        const SizedBox(height: 6),
-                        Text(
-                          message,
-                          key: const ValueKey('next-goal-message'),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            height: 1.25,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                AchievementProgressTrack(progress: progress),
+                Text(
+                  message,
+                  key: const ValueKey('next-goal-message'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    height: 1.25,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _GoalBar extends StatelessWidget {
-  const _GoalBar({required this.fraction});
-
-  final double fraction;
-
-  @override
-  Widget build(BuildContext context) {
-    final target = math.max(0.04, fraction);
-    Widget bar(double value) => ClipRRect(
-      borderRadius: BorderRadius.circular(99),
-      child: SizedBox(
-        height: 6,
-        child: Stack(
-          children: [
-            const Positioned.fill(
-              child: ColoredBox(color: AppPalette.surfaceHighest),
-            ),
-            FractionallySizedBox(
-              widthFactor: value,
-              child: const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppPalette.primary, bicimadArcadeYellow],
-                  ),
-                ),
-                child: SizedBox.expand(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (reduceMotionOf(context)) return bar(target);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: target),
-      duration: const Duration(milliseconds: 1100),
-      curve: appEntranceCurve,
-      builder: (context, value, _) => bar(value),
     );
   }
 }

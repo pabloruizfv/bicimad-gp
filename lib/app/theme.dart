@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Azul de marca de BiciMAD. Se usa en superficies de marca (cabeceras,
 /// degradados) donde el texto va en blanco.
@@ -132,12 +133,18 @@ ThemeData buildAppTheme() {
     ),
     appBarTheme: AppBarTheme(
       centerTitle: false,
-      backgroundColor: AppPalette.background,
-      foregroundColor: AppPalette.text,
+      backgroundColor: bicimadSocialBlue,
+      foregroundColor: Colors.white,
+      systemOverlayStyle: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       elevation: 0,
       titleTextStyle: textTheme.titleLarge?.copyWith(
+        color: Colors.white,
         fontSize: 24,
         fontWeight: FontWeight.w900,
         letterSpacing: -0.6,

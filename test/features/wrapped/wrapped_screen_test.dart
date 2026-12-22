@@ -1,9 +1,16 @@
+import 'package:bicimad_social/app/providers.dart';
 import 'package:bicimad_social/features/trips/domain/trip.dart';
 import 'package:bicimad_social/features/wrapped/domain/wrapped_report.dart';
 import 'package:bicimad_social/features/wrapped/domain/wrapped_summary.dart';
+import 'package:bicimad_social/features/wrapped/presentation/wrapped_distance_city.dart';
+import 'package:bicimad_social/features/wrapped/presentation/wrapped_entry.dart';
 import 'package:bicimad_social/features/wrapped/presentation/wrapped_screen.dart';
+import 'package:bicimad_social/features/wrapped/presentation/wrapped_texts.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/fakes.dart';
 
 void main() {
   test('el Wrapped se ofrece en diciembre y enero', () {
@@ -12,9 +19,142 @@ void main() {
     expect(wrappedYearOffered(DateTime(2026, 11, 30)), isNull);
   });
 
+  test(
+    'la distancia selecciona el nuevo destino desde el límite del rango',
+    () {
+      final destinations = {
+        0: 'lavapies',
+        1999.9: 'lavapies',
+        2000: 'cuatro-caminos',
+        49999.9: 'alcala-de-henares',
+        50000: 'toledo',
+        100000: 'valladolid',
+        599999.9: 'oporto',
+        600000: 'barcelona',
+        9999999.9: 'nueva-delhi',
+        10000000: 'katmandu',
+        15000000: 'katmandu',
+      };
+      for (final entry in destinations.entries) {
+        final city = WrappedDistanceCity.forMeters(entry.key.toDouble());
+        expect(city.id, entry.value, reason: '${entry.key} m');
+        expect(city.assetPath, 'assets/cities/images/${entry.value}.jpg');
+      }
+    },
+  );
+
+  test(
+    'la frecuencia cuenta el año completo o solo los días transcurridos',
+    () {
+      expect(
+        wrappedTripDaysText(
+          activeDays: 196,
+          year: 2026,
+          now: DateTime(2027, 1, 1),
+        ),
+        '196 días · Usaste BiciMAD el 54 % de los días.',
+      );
+      expect(
+        wrappedTripDaysText(
+          activeDays: 183,
+          year: 2024,
+          now: DateTime(2025, 1, 1),
+        ),
+        '183 días · Usaste BiciMAD el 50 % de los días.',
+      );
+      expect(
+        wrappedTripDaysText(
+          activeDays: 2,
+          year: 2026,
+          now: DateTime(2026, 1, 3),
+        ),
+        '2 días · Usaste BiciMAD el 67 % de los días.',
+      );
+      expect(
+        wrappedTripDaysText(
+          activeDays: 1,
+          year: 2026,
+          now: DateTime(2026, 1, 10),
+        ),
+        '1 día · Usaste BiciMAD el 10 % de los días.',
+      );
+      expect(
+        wrappedTripDaysText(
+          activeDays: 1,
+          year: 2026,
+          now: DateTime(2026, 1, 1),
+        ),
+        '1 día · Usaste BiciMAD el 100 % de los días.',
+      );
+    },
+  );
+
+  test('el tiempo en bici se compara con las duraciones de la trilogía', () {
+    expect(wrappedTimeComparison(89 * 60), contains('el 50 % de la primera'));
+    expect(
+      wrappedTimeComparison(178 * 60 - 1),
+      contains('el 99 % de la primera'),
+    );
+    expect(wrappedTimeComparison(178 * 60), contains('la primera película'));
+    expect(
+      wrappedTimeComparison(357 * 60 - 1),
+      contains('la primera película'),
+    );
+    expect(wrappedTimeComparison(357 * 60), contains('las dos primeras'));
+    expect(wrappedTimeComparison(558 * 60 - 1), contains('las dos primeras'));
+    expect(wrappedTimeComparison(558 * 60), contains('una vez la trilogía'));
+    expect(
+      wrappedTimeComparison(2 * 558 * 60),
+      contains('2 veces la trilogía'),
+    );
+  });
+
+  testWidgets('la bienvenida abre el Wrapped y se recuerda por año', (
+    tester,
+  ) async {
+    final storage = InMemorySecureKeyValueStore();
+    int? openedYear;
+
+    Future<void> startApp(int year) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [secureKeyValueStoreProvider.overrideWithValue(storage)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: WrappedWelcome(
+                year: year,
+                onOpen: (year) => openedYear = year,
+                child: const Text('Mi Perfil'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await startApp(2026);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.tap(find.text('Ver mi Wrapped'));
+    await tester.pumpAndSettle();
+    expect(openedYear, 2026);
+    expect(find.byType(BottomSheet), findsNothing);
+
+    await startApp(2026);
+    expect(find.byType(BottomSheet), findsNothing);
+
+    await startApp(2027);
+    expect(find.text('Tu 2027\nen BiciMAD'), findsOneWidget);
+  });
+
   testWidgets('recorre la historia hasta la tarjeta para compartir', (
     tester,
   ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 760);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
     final report = WrappedReport.build(
       summary: WrappedSummary.fromJourneys(
         year: 2026,
@@ -32,6 +172,7 @@ void main() {
               durationSeconds: 300,
               isShared: false,
               directDistanceMeters: 1500,
+              netElevationMeters: day == 1 ? 12 : null,
             ),
         ],
       ),
@@ -45,6 +186,7 @@ void main() {
             displayName: 'Carolina',
             onClose: () => closed = true,
             autoAdvance: null,
+            now: DateTime(2027, 1, 1),
           ),
         ),
       ),
@@ -52,6 +194,8 @@ void main() {
 
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('Tu 2026 en BiciMAD'), findsOneWidget);
+    final quizPhoto = find.image(const AssetImage('assets/images/rajoy.png'));
+    expect(quizPhoto, findsNothing);
     Future<void> next() async {
       await tester.tapAt(
         tester.getCenter(find.byType(WrappedStory)) + const Offset(150, 0),
@@ -65,26 +209,79 @@ void main() {
       find.text('¿Cuántos viajes crees que hiciste este año?'),
       findsOneWidget,
     );
+    expect(quizPhoto, findsOneWidget);
+    expect(
+      tester.getTopLeft(quizPhoto).dy,
+      greaterThan(tester.getBottomLeft(find.byType(FilledButton).last).dy),
+    );
     await tester.tap(find.text('15'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Casi. Fueron 25.'), findsOneWidget);
     expect(find.text('25 ✓'), findsOneWidget);
 
     await next();
+    expect(quizPhoto, findsNothing);
     expect(find.text('25'), findsOneWidget);
     expect(find.textContaining('Sigue a más gente'), findsOneWidget);
+    expect(
+      find.text('25 días · Usaste BiciMAD el 6,8 % de los días.'),
+      findsOneWidget,
+    );
     await next();
     expect(find.text('37,5 km'), findsOneWidget);
-    expect(find.text('recorridos'), findsOneWidget);
+    expect(find.textContaining('desnivel subidos'), findsNothing);
+    final distanceTitle = find.text('Hasta Alcalá de Henares');
+    final cityPhoto = find.image(
+      const AssetImage('assets/cities/images/alcala-de-henares.jpg'),
+    );
+    expect(distanceTitle, findsOneWidget);
+    expect(cityPhoto, findsOneWidget);
+    final distanceCaption = find.textContaining(
+      'Sales de la Puerta del Sol y te plantas aquí.',
+    );
+    expect(
+      tester.getTopLeft(cityPhoto).dy -
+          tester.getBottomLeft(distanceCaption).dy,
+      closeTo(18, 1),
+    );
+    final photoCredit = find.textContaining('José Luis Filpo Cabana');
+    expect(photoCredit, findsNothing);
+    await tester.tap(find.byTooltip('Créditos de la foto'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(photoCredit, findsOneWidget);
+    expect(find.text('Ver original'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Cerrar'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(photoCredit, findsNothing);
     await next();
     expect(find.text('2,1 h'), findsOneWidget);
     expect(find.textContaining('Viaje medio'), findsOneWidget);
+    expect(
+      find.textContaining('el 70 % de la primera película'),
+      findsOneWidget,
+    );
+    expect(
+      find.image(const AssetImage('assets/images/el-senor-de-los-anillos.png')),
+      findsOneWidget,
+    );
     await next();
     expect(find.text('Tu mes fuerte: marzo'), findsOneWidget);
     await next();
     expect(find.text('1 - Metro Sol'), findsOneWidget);
     await next();
     expect(find.text('Fiel a su ruta nocturno'), findsOneWidget);
+    final riderStatistic = find.text('Hiciste 25 viajes por tu ruta favorita.');
+    final riderPhoto = find.image(
+      const AssetImage('assets/images/fiel_a_su_ruta.png'),
+    );
+    expect(riderStatistic, findsOneWidget);
+    expect(riderPhoto, findsOneWidget);
+    expect(
+      tester.getTopLeft(riderPhoto).dy,
+      greaterThan(tester.getBottomLeft(riderStatistic).dy),
+    );
     await next();
     expect(find.text('Ave nocturna'), findsOneWidget);
     for (var i = 0; i < 6; i++) {

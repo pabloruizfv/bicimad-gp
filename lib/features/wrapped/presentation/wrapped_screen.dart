@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/link.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/theme.dart';
@@ -15,6 +16,7 @@ import '../../../core/utils/duration_formatters.dart';
 import '../../../shared/widgets/async_state_view.dart';
 import '../domain/wrapped_extras.dart';
 import '../domain/wrapped_report.dart';
+import 'wrapped_distance_city.dart';
 import 'wrapped_texts.dart';
 
 /// Year whose Wrapped is offered on [now]: the running year in December, the
@@ -36,6 +38,7 @@ class WrappedScreen extends ConsumerWidget {
     final reportAsync = ref.watch(wrappedReportProvider(year));
     final displayName = ref.watch(currentDisplayNameProvider);
     final avatar = ref.watch(selectedAvatarProvider).valueOrNull;
+    final now = ref.watch(clockProvider)();
     return Scaffold(
       backgroundColor: bicimadSocialBlue,
       body: SafeArea(
@@ -46,6 +49,7 @@ class WrappedScreen extends ConsumerWidget {
             displayName: displayName ?? 'Piloto',
             avatarAsset: avatar ?? 'assets/avatar/1.png',
             onClose: () => Navigator.of(context).maybePop(),
+            now: now,
           ),
         ),
       ),
@@ -60,6 +64,7 @@ class WrappedStory extends StatefulWidget {
     required this.onClose,
     this.avatarAsset = 'assets/avatar/1.png',
     this.autoAdvance = const Duration(seconds: 6),
+    this.now,
     super.key,
   });
 
@@ -67,6 +72,7 @@ class WrappedStory extends StatefulWidget {
   final String displayName;
   final VoidCallback onClose;
   final String avatarAsset;
+  final DateTime? now;
 
   /// Time each screen stays before moving on; null turns auto-advance off.
   final Duration? autoAdvance;
@@ -154,6 +160,9 @@ class _WrappedStoryState extends State<WrappedStory>
         : const <WrappedPodiumEntry>[];
     final archetype = WrappedArchetype.of(summary);
     final challenge = WrappedChallenge.closest(summary, report.awards);
+    final distanceCity = WrappedDistanceCity.forMeters(
+      summary.totalDistanceMeters,
+    );
     _quizIndex = quiz == null ? null : 1;
     return [
       _Slide(
@@ -183,17 +192,31 @@ class _WrappedStoryState extends State<WrappedStory>
         ),
         title: summary.totalTrips == 1 ? 'viaje' : 'viajes',
         body: wrappedRankText(report.ranks[WrappedMetric.trips]),
-        footer: '${summary.activeDays} días con bici',
+        footer: wrappedTripDaysText(
+          activeDays: summary.activeDays,
+          year: summary.year,
+          now: widget.now ?? DateTime.now(),
+        ),
         child: podium.length >= 3 ? _Podium(entries: podium) : null,
       ),
       _Slide(
         kicker: 'Distancia',
+        headerAction: IconButton(
+          tooltip: 'Créditos de la foto',
+          color: Colors.white70,
+          visualDensity: VisualDensity.compact,
+          onPressed: () => _showCityPhotoCredits(distanceCity),
+          icon: const Icon(Icons.info_outline, size: 20),
+        ),
         bigChild: _CountUp(end: summary.totalDistanceMeters, format: wrappedKm),
-        title: 'recorridos',
-        body: wrappedDistanceComparison(summary.totalDistanceMeters),
-        footer: summary.climbedMeters > 0
-            ? '${summary.climbedMeters.round()} m de desnivel subidos'
-            : null,
+        title: 'Hasta ${distanceCity.name}',
+        body:
+            'Imagínate todos tus viajes del tirón. '
+            'Sales de la Puerta del Sol y te plantas aquí.',
+        bottomVisual: _WrappedPhoto(
+          distanceCity.assetPath,
+          semanticLabel: distanceCity.photoDescription,
+        ),
       ),
       _Slide(
         kicker: 'Horas en bici',
@@ -210,15 +233,21 @@ class _WrappedStoryState extends State<WrappedStory>
           'El más largo: '
               '${formatCompactReadableDurationSeconds(summary.longestTripSeconds)}',
         ].join(' · '),
+        bottomVisual: const _WrappedPhoto(
+          'assets/images/el-senor-de-los-anillos.png',
+          aspectRatio: 1002 / 727,
+          semanticLabel: 'Montaje de personajes de El Señor de los Anillos',
+        ),
       ),
       _WhenSlide(report: report),
       _PlacesSlide(report: report),
       if (archetype != null)
         _Slide(
           kicker: 'Tu perfil ciclista',
-          bigChild: const _Pop(child: Text('🚴')),
           title: wrappedArchetypeTitle(archetype),
-          body: wrappedArchetypeBody(archetype),
+          body: wrappedArchetypeStatistic(archetype.style, summary),
+          footer: wrappedArchetypeBody(archetype),
+          bottomVisual: _WrappedPhoto.rider(archetype.style),
         ),
       if (report.soulmate != null) _SoulmateSlide(soulmate: report.soulmate!),
       for (final award in report.awards) _AwardSlide(award: award),
@@ -237,6 +266,34 @@ class _WrappedStoryState extends State<WrappedStory>
         archetype: archetype,
       ),
     ];
+  }
+
+  Future<void> _showCityPhotoCredits(WrappedDistanceCity city) async {
+    final wasPlaying = _progress.isAnimating;
+    _progress.stop();
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(city.photoDescription),
+        content: Text(
+          '${city.photoAuthor} · Wikimedia Commons\n${city.photoLicense}',
+        ),
+        actions: [
+          Link(
+            uri: Uri.parse(city.photoSource),
+            builder: (context, followLink) => TextButton(
+              onPressed: followLink,
+              child: const Text('Ver original'),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && wasPlaying) _progress.forward();
   }
 
   Future<void> _share() async {
@@ -408,18 +465,22 @@ class _Slide extends StatelessWidget {
   const _Slide({
     required this.kicker,
     required this.title,
+    this.headerAction,
     this.bigChild,
     this.body,
     this.footer,
     this.child,
+    this.bottomVisual,
   });
 
   final String kicker;
   final Widget? bigChild;
+  final Widget? headerAction;
   final String title;
   final String? body;
   final String? footer;
   final Widget? child;
+  final Widget? bottomVisual;
 
   @override
   Widget build(BuildContext context) {
@@ -427,6 +488,12 @@ class _Slide extends StatelessWidget {
     final bigStyle = theme.displayLarge
         ?.merge(_onBlue)
         .copyWith(fontWeight: FontWeight.w800);
+    final kickerText = Text(
+      kicker.toUpperCase(),
+      style: theme.labelLarge
+          ?.merge(_onBlue)
+          .copyWith(color: bicimadArcadeYellow, letterSpacing: 1.2),
+    );
     var order = 0;
     Widget reveal(Widget child) => _Reveal(order: order++, child: child);
     return Padding(
@@ -436,12 +503,14 @@ class _Slide extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           reveal(
-            Text(
-              kicker.toUpperCase(),
-              style: theme.labelLarge
-                  ?.merge(_onBlue)
-                  .copyWith(color: bicimadArcadeYellow, letterSpacing: 1.2),
-            ),
+            headerAction == null
+                ? kickerText
+                : Row(
+                    children: [
+                      Expanded(child: kickerText),
+                      headerAction!,
+                    ],
+                  ),
           ),
           const SizedBox(height: 12),
           if (bigChild != null)
@@ -479,8 +548,64 @@ class _Slide extends StatelessWidget {
               ),
             ),
           ],
+          if (bottomVisual case final visual?) ...[
+            const SizedBox(height: 18),
+            Flexible(child: Center(heightFactor: 1, child: reveal(visual))),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _WrappedPhoto extends StatelessWidget {
+  const _WrappedPhoto(this.assetPath, {this.aspectRatio, this.semanticLabel});
+
+  _WrappedPhoto.rider(WrappedRiderStyle style)
+    : this(switch (style) {
+        WrappedRiderStyle.routine => 'assets/images/fiel_a_su_ruta.png',
+        WrappedRiderStyle.explorer => 'assets/images/explorador.png',
+        WrappedRiderStyle.climber => 'assets/images/cabra_montesa.png',
+        WrappedRiderStyle.speedster => 'assets/images/cohete.png',
+        WrappedRiderStyle.urban => 'assets/images/ciclista_urbano.png',
+      }, aspectRatio: style == WrappedRiderStyle.urban ? 1036 / 1337 : 4 / 5);
+
+  final String assetPath;
+  final double? aspectRatio;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final corners = BorderRadius.circular(22);
+    final photo = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: corners,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x60001939),
+            blurRadius: 28,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: corners,
+        child: Image.asset(
+          assetPath,
+          fit: aspectRatio == null ? BoxFit.contain : BoxFit.cover,
+          color: const Color(0x1400428A),
+          colorBlendMode: BlendMode.srcATop,
+          semanticLabel: semanticLabel,
+          excludeFromSemantics: semanticLabel == null,
+        ),
+      ),
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: switch (aspectRatio) {
+        final ratio? => AspectRatio(aspectRatio: ratio, child: photo),
+        null => photo,
+      },
     );
   }
 }
@@ -998,37 +1123,6 @@ class _CardPill extends StatelessWidget {
   }
 }
 
-/// Entry card on the General tab while a Wrapped is offered.
-class WrappedBanner extends StatelessWidget {
-  const WrappedBanner({required this.year, required this.onTap, super.key});
-
-  final int year;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: bicimadSocialBlue,
-      child: ListTile(
-        onTap: onTap,
-        leading: const Icon(Icons.auto_awesome, color: bicimadArcadeYellow),
-        title: Text(
-          'Tu $year en BiciMAD',
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        subtitle: const Text(
-          'Viajes, premios y tu puesto en tu red',
-          style: TextStyle(color: Colors.white70),
-        ),
-        trailing: const Icon(Icons.chevron_right, color: Colors.white),
-      ),
-    );
-  }
-}
-
 bool _animationsOff(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
@@ -1483,6 +1577,11 @@ class _QuizSlide extends StatelessWidget {
               ),
             ),
         ],
+      ),
+      bottomVisual: const _WrappedPhoto(
+        'assets/images/rajoy.png',
+        aspectRatio: 3 / 2,
+        semanticLabel: 'Mariano Rajoy montando en una bici de BiciMAD',
       ),
     );
   }

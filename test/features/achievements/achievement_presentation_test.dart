@@ -3,6 +3,7 @@ import 'package:bicimad_social/features/achievements/domain/achievement.dart';
 import 'package:bicimad_social/features/achievements/domain/achievement_ranking.dart';
 import 'package:bicimad_social/features/achievements/domain/achievement_service.dart';
 import 'package:bicimad_social/features/achievements/presentation/achievement_detail_screen.dart';
+import 'package:bicimad_social/features/achievements/presentation/achievement_progress_track.dart';
 import 'package:bicimad_social/features/achievements/presentation/achievement_showcase.dart';
 import 'package:bicimad_social/features/trips/domain/trip.dart';
 import 'package:bicimad_social/features/trips/presentation/trips_screen.dart';
@@ -278,6 +279,50 @@ void main() {
       find.byKey(const ValueKey('achievement-badge-fast_trips_14_kmh')),
     );
     expect(pitStopsCenter.dx, lessThan(fastTripsCenter.dx));
+  });
+
+  testWidgets('la barra solo toca la siguiente medalla al llegar a su nivel', (
+    tester,
+  ) async {
+    Future<double> barEndAt(int count) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 280,
+                child: AchievementProgressTrack(
+                  progress: AchievementProgress(
+                    definition: pitStopsAchievement,
+                    progress: count,
+                    unlocks: const {},
+                    relatedJourneys: const [],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final bar = find.byType(LinearProgressIndicator);
+      final rect = tester.getRect(bar);
+      final value = tester.widget<LinearProgressIndicator>(bar).value!;
+      return rect.left + rect.width * value;
+    }
+
+    for (final medal in pitStopsAchievement.levels.skip(1)) {
+      final marker = find.byKey(
+        ValueKey('achievement-level-marker-${medal.id.name}'),
+      );
+      final approaching = await barEndAt(medal.threshold - 2);
+      final almostThere = await barEndAt(medal.threshold - 1);
+      expect(almostThere, greaterThan(approaching));
+      expect(almostThere, lessThan(tester.getTopLeft(marker).dx));
+
+      final reached = await barEndAt(medal.threshold);
+      expect(reached, closeTo(tester.getCenter(marker).dx, 0.001));
+    }
   });
 
   testWidgets('detalle propio muestra progreso, niveles y journeys', (

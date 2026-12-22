@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../trips/domain/trip.dart';
 import '../../trips/presentation/trips_screen.dart';
 import '../domain/achievement.dart';
-import 'achievement_badge_assets.dart';
+import 'achievement_progress_track.dart';
 import 'achievement_ranking_section.dart';
 
 class OwnAchievementDetailScreen extends StatefulWidget {
@@ -209,7 +209,7 @@ class _OwnAchievementOverviewCard extends StatelessWidget {
               value: progress.definition.formatProgress(progress.progress),
             ),
             const SizedBox(height: 12),
-            _AchievementProgressTrack(progress: progress),
+            AchievementProgressTrack(progress: progress),
           ],
         ),
       ),
@@ -313,103 +313,6 @@ class _AchievementHeaderContent extends StatelessWidget {
       ],
     );
   }
-}
-
-class _AchievementProgressTrack extends StatelessWidget {
-  const _AchievementProgressTrack({required this.progress});
-
-  final AchievementProgress progress;
-
-  @override
-  Widget build(BuildContext context) {
-    final levels = progress.definition.levels;
-    const markerSize = 34.0;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final travelWidth = constraints.maxWidth - markerSize;
-        return SizedBox(
-          key: const ValueKey('achievement-progress-track'),
-          height: 54,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned(
-                left: markerSize / 2,
-                right: markerSize / 2,
-                top: markerSize / 2 - 2,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    minHeight: 4,
-                    value: _milestoneProgress(progress.progress, levels),
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.outlineVariant.withValues(alpha: 0.45),
-                  ),
-                ),
-              ),
-              for (var index = 0; index < levels.length; index++)
-                Positioned(
-                  left: levels.length == 1
-                      ? travelWidth / 2
-                      : travelWidth * index / (levels.length - 1),
-                  top: 0,
-                  child: SizedBox(
-                    width: markerSize,
-                    child: Column(
-                      children: [
-                        SvgPicture.asset(
-                          baseAchievementBadgeAssetPath(levels[index].id),
-                          key: ValueKey(
-                            'achievement-level-marker-${levels[index].id.name}',
-                          ),
-                          width: markerSize,
-                          height: markerSize,
-                        ),
-                        Text(
-                          '${levels[index].threshold}',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant
-                                    .withValues(alpha: 0.58),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-double _milestoneProgress(
-  int progress,
-  List<AchievementLevelDefinition> levels,
-) {
-  if (levels.isEmpty || progress < levels.first.threshold) {
-    return 0;
-  }
-  if (levels.length == 1 || progress >= levels.last.threshold) {
-    return 1;
-  }
-  for (var index = 0; index < levels.length - 1; index++) {
-    final current = levels[index];
-    final next = levels[index + 1];
-    if (progress < next.threshold) {
-      final segmentProgress =
-          (progress - current.threshold) / (next.threshold - current.threshold);
-      return (index + segmentProgress) / (levels.length - 1);
-    }
-  }
-  return 1;
 }
 
 class _DetailValue extends StatelessWidget {

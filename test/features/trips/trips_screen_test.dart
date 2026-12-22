@@ -207,6 +207,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          clockProvider.overrideWithValue(() => DateTime(2026, 12, 20)),
           bicimadRepositoryProvider.overrideWithValue(MockBicimadRepository()),
           selectedAvatarProvider.overrideWith((ref) async {
             return 'assets/avatar/1.png';
@@ -243,6 +244,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Mi Perfil'), findsWidgets);
+    expect(find.text('Ver mi Wrapped'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cerrar Wrapped'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Viajes').last);
     await tester.pumpAndSettle();
 
@@ -262,6 +266,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          clockProvider.overrideWithValue(() => DateTime(2026, 6, 15)),
           bicimadRepositoryProvider.overrideWithValue(MockBicimadRepository()),
           selectedAvatarProvider.overrideWith((ref) async {
             return 'assets/avatar/1.png';

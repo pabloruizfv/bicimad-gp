@@ -51,6 +51,10 @@ const fastTripSpeedComparisonEpsilon = 1e-9;
 const longTripDistanceThresholdMeters = 5000.0;
 const climbingTripElevationThresholdMeters = 50.0;
 
+bool meetsClimbingTripThreshold(double? netElevationMeters) =>
+    netElevationMeters != null &&
+    netElevationMeters > climbingTripElevationThresholdMeters;
+
 class AchievementCategoryDefinition {
   const AchievementCategoryDefinition({
     required this.id,

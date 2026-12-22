@@ -1,17 +1,21 @@
 import 'package:bicimad_social/app/providers.dart';
+import 'package:bicimad_social/app/theme.dart';
 import 'package:bicimad_social/features/achievements/domain/achievement.dart';
+import 'package:bicimad_social/features/engagement/domain/weekly_streak.dart';
 import 'package:bicimad_social/features/general/domain/station_usage.dart';
 import 'package:bicimad_social/features/general/presentation/general_screen.dart';
 import 'package:bicimad_social/features/social/domain/profile_statistics.dart';
 import 'package:bicimad_social/features/social/domain/social_profile.dart';
 import 'package:bicimad_social/features/stations/domain/station.dart';
 import 'package:bicimad_social/features/trips/domain/trip_metrics.dart';
-import 'package:bicimad_social/features/wrapped/presentation/wrapped_screen.dart';
+import 'package:bicimad_social/features/wrapped/presentation/wrapped_entry.dart';
+import 'package:bicimad_social/shared/widgets/docking_station_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../helpers/fakes.dart';
 import '../../helpers/fixture_elevation.dart';
 
 void main() {
@@ -68,7 +72,7 @@ void main() {
             return [
               AchievementProgress(
                 definition: pitStopsAchievement,
-                progress: 1,
+                progress: 8,
                 unlocks: {AchievementLevelId.graphite: DateTime(2026, 7, 10)},
                 relatedJourneys: const [],
               ),
@@ -149,13 +153,53 @@ void main() {
     expect(find.text('Distancia'), findsOneWidget);
     expect(find.text('Cobertura de distancia'), findsNothing);
     expect(find.text('Periodos'), findsNothing);
-    expect(find.byKey(const ValueKey('achievement-showcase')), findsOneWidget);
+    final showcase = find.byKey(const ValueKey('achievement-showcase'));
+    expect(showcase, findsOneWidget);
     expect(
       find.byKey(const ValueKey('achievement-progress-pit_stops')),
       findsOneWidget,
     );
 
-    // Las tarjetas de racha y objetivo empujan la vitrina hacia abajo.
+    final nextGoal = find.descendant(
+      of: showcase,
+      matching: find.text('Próximo objetivo'),
+    );
+    expect(nextGoal, findsOneWidget);
+    expect(find.text('Te faltan 2 pit stops para Bronce'), findsOneWidget);
+    final goalTrack = find.descendant(
+      of: showcase,
+      matching: find.byKey(const ValueKey('achievement-progress-track')),
+    );
+    expect(goalTrack, findsOneWidget);
+    for (final medal in AchievementLevelId.values) {
+      expect(
+        find.descendant(
+          of: goalTrack,
+          matching: find.byKey(
+            ValueKey('achievement-level-marker-${medal.name}'),
+          ),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(
+      tester.getTopLeft(nextGoal).dy,
+      greaterThanOrEqualTo(
+        tester
+            .getBottomLeft(
+              find.byKey(const ValueKey('achievement-badge-scroll')),
+            )
+            .dy,
+      ),
+    );
+    await tester.ensureVisible(nextGoal);
+    await tester.pumpAndSettle();
+    await tester.tap(nextGoal);
+    await tester.pumpAndSettle();
+    expect(find.text('Progreso'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.ensureVisible(
       find.byKey(const ValueKey('achievement-badge-pit_stops')),
     );
@@ -172,7 +216,12 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.byKey(const ValueKey('most-used-station-action')));
+    final stationAction = find.byKey(
+      const ValueKey('most-used-station-action'),
+    );
+    await tester.ensureVisible(stationAction);
+    await tester.pumpAndSettle();
+    await tester.tap(stationAction);
     await tester.pumpAndSettle();
 
     expect(find.text('Estaciones más usadas'), findsOneWidget);
@@ -181,9 +230,10 @@ void main() {
     expect(find.text('Origen - 7 veces'), findsOneWidget);
   });
 
-  testWidgets('la tarjeta navega a Viajes, Comunidad y Ajustes', (
+  testWidgets('Mi Perfil abre el Wrapped, Viajes, Comunidad y Ajustes', (
     tester,
   ) async {
+    final storage = InMemorySecureKeyValueStore();
     final router = GoRouter(
       initialLocation: '/general',
       routes: [
@@ -216,6 +266,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          secureKeyValueStoreProvider.overrideWithValue(storage),
+          weeklyStreakProvider.overrideWith(
+            (ref) async =>
+                const WeeklyStreak(current: 1, best: 1, activeThisWeek: true),
+          ),
           generalTripMetricsProvider.overrideWith(
             (ref) async => GeneralTripMetrics(
               totalTrips: 1,
@@ -268,6 +323,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Ver mi Wrapped'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cerrar Wrapped'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ver mi Wrapped'), findsNothing);
+
     await tester.tap(find.byKey(const ValueKey('stats-trips-action')));
     await tester.pumpAndSettle();
     expect(find.text('trips'), findsOneWidget);
@@ -296,12 +356,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('profile'), findsOneWidget);
 
-    // En diciembre aparece el banner del Wrapped del año en curso.
     router.go('/general');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byType(WrappedBanner));
+    expect(find.text('Ver mi Wrapped'), findsNothing);
+    final banner = find.byType(WrappedBanner);
+    await tester.ensureVisible(banner);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(WrappedBanner));
+    final streak = tester.getRect(
+      find.byKey(const ValueKey('weekly-streak-card')),
+    );
+    final wrapped = tester.getRect(banner);
+    expect(wrapped.left, greaterThan(streak.right));
+    expect(wrapped.top, streak.top);
+    expect(wrapped.height, streak.height);
+    expect(find.text('Viajes, premios y tu puesto en tu red'), findsNothing);
+    await tester.tap(banner);
     await tester.pumpAndSettle();
     expect(find.text('wrapped:2026'), findsOneWidget);
   });
@@ -332,8 +401,9 @@ void main() {
       ),
     ];
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: const Scaffold(
           body: Center(
             child: SizedBox(
               width: 400,
@@ -352,7 +422,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
-    expect(find.text('Destino - 1 veces'), findsOneWidget);
+    final stationLabel = find.text('Destino - 1 veces');
+    expect(stationLabel, findsOneWidget);
+    expect(tester.widget<Text>(stationLabel).style?.color, Colors.black87);
+    final selectedMarker = tester.widget<AnimatedContainer>(smallMarker);
+    final selectedColor = (selectedMarker.decoration! as BoxDecoration).color;
+    final dockingIcon = tester.widget<DockingStationIcon>(
+      find.byType(DockingStationIcon),
+    );
+    expect(selectedColor, dockingIcon.color);
+    final unselectedMarker = tester.widget<AnimatedContainer>(
+      find.byKey(const ValueKey('station_marker_1')),
+    );
+    expect(
+      (unselectedMarker.decoration! as BoxDecoration).color,
+      isNot(selectedColor),
+    );
     expect(tester.getSize(smallMarker).width, greaterThan(initialSize.width));
 
     await tester.tapAt(tester.getCenter(smallMarker));
