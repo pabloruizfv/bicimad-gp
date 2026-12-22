@@ -79,6 +79,8 @@ flutter:
     - assets/bases/bike_base.svg
     - assets/bases/head_to_head_base.svg
     - assets/images/rajoy.png
+    - assets/images/rajoy_yes.png
+    - assets/images/rajoy_no.png
     - assets/images/fiel_a_su_ruta.png
     - assets/images/explorador.png
     - assets/images/cabra_montesa.png

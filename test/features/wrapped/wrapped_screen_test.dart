@@ -195,6 +195,12 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('Tu 2026 en BiciMAD'), findsOneWidget);
     final quizPhoto = find.image(const AssetImage('assets/images/rajoy.png'));
+    final quizPhotoYes = find.image(
+      const AssetImage('assets/images/rajoy_yes.png'),
+    );
+    final quizPhotoNo = find.image(
+      const AssetImage('assets/images/rajoy_no.png'),
+    );
     expect(quizPhoto, findsNothing);
     Future<void> next() async {
       await tester.tapAt(
@@ -218,6 +224,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Casi. Fueron 25.'), findsOneWidget);
     expect(find.text('25 ✓'), findsOneWidget);
+    expect(quizPhoto, findsNothing);
+    expect(quizPhotoNo, findsOneWidget);
+    expect(quizPhotoYes, findsNothing);
 
     await next();
     expect(quizPhoto, findsNothing);
@@ -293,6 +302,15 @@ void main() {
     await tester.tap(find.text('Ver otra vez'));
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('Tu 2026 en BiciMAD'), findsOneWidget);
+
+    await next();
+    expect(quizPhoto, findsOneWidget);
+    await tester.tap(find.text('25'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('¡Exacto! Te conoces bien.'), findsOneWidget);
+    expect(quizPhoto, findsNothing);
+    expect(quizPhotoYes, findsOneWidget);
+    expect(quizPhotoNo, findsNothing);
 
     await tester.tap(find.byTooltip('Cerrar'));
     expect(closed, isTrue);

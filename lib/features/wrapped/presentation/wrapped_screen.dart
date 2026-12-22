@@ -1550,6 +1550,20 @@ class _QuizSlide extends StatelessWidget {
   Widget build(BuildContext context) {
     final answered = answer != null;
     final right = answer == correct;
+    final (photoAsset, photoLabel) = switch ((answered, right)) {
+      (false, _) => (
+        'assets/images/rajoy.png',
+        'Mariano Rajoy montando en una bici de BiciMAD',
+      ),
+      (true, true) => (
+        'assets/images/rajoy_yes.png',
+        'Mariano Rajoy celebra el acierto',
+      ),
+      (true, false) => (
+        'assets/images/rajoy_no.png',
+        'Mariano Rajoy reacciona al fallo',
+      ),
+    };
     return _Slide(
       kicker: 'Antes de nada',
       title: '¿Cuántos viajes crees que hiciste este año?',
@@ -1578,10 +1592,10 @@ class _QuizSlide extends StatelessWidget {
             ),
         ],
       ),
-      bottomVisual: const _WrappedPhoto(
-        'assets/images/rajoy.png',
+      bottomVisual: _WrappedPhoto(
+        photoAsset,
         aspectRatio: 3 / 2,
-        semanticLabel: 'Mariano Rajoy montando en una bici de BiciMAD',
+        semanticLabel: photoLabel,
       ),
     );
   }
