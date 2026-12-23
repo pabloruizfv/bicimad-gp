@@ -230,13 +230,7 @@ class _WrappedStoryState extends State<WrappedStory>
         body:
             simpsons?.text ??
             wrappedTimeComparison(summary.totalDurationSeconds),
-        footer: [
-          if (summary.averageTripSeconds != null)
-            'Viaje medio: '
-                '${formatCompactReadableDurationSeconds(summary.averageTripSeconds!)}',
-          'El más largo: '
-              '${formatCompactReadableDurationSeconds(summary.longestTripSeconds)}',
-        ].join(' · '),
+        footer: simpsons?.footer,
         bottomVisual: simpsons != null
             ? _WrappedPhoto(
                 'assets/simpsons_episodios_imagenes/imagenes/${simpsons.image}',

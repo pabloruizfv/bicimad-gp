@@ -1,16 +1,16 @@
 // Episodios regulares en orden de emisión, de simpsons_episodios.csv.
 const trilogySeconds = (178 + 179 + 201) * 60;
 
-({String text, String image, String title})? wrappedSimpsonsComparison(
-  int seconds,
-) {
+({String text, String footer, String image, String title})?
+wrappedSimpsonsComparison(int seconds) {
   if (seconds * 2 <= trilogySeconds * 5) return null;
   const episodeSeconds = 22 * 60;
   final completed = seconds ~/ episodeSeconds;
   final rounds = completed ~/ simpsonsEpisodes.length;
   final episode = simpsonsEpisodes[completed % simpsonsEpisodes.length];
   final intro = switch (rounds) {
-    0 => 'Habrías visto $completed capítulos de Los Simpson.',
+    0 =>
+      'Si las hubieras dedicado a ver Los Simpson, habrías visto $completed capítulos.',
     1 => 'Habrías visto Los Simpson de principio a fin una vez.',
     _ => 'Habrías visto Los Simpson de principio a fin $rounds veces.',
   };
@@ -18,7 +18,8 @@ const trilogySeconds = (178 + 179 + 201) * 60;
       ? 'Irías por'
       : 'En la vuelta ${rounds + 1} irías por';
   return (
-    text: '$intro $where «${episode.title}» (${episode.code}).',
+    text: intro,
+    footer: '$where «${episode.title}» (${episode.code}).',
     image: episode.image,
     title: episode.title,
   );

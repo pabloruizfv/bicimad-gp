@@ -21,6 +21,7 @@ void main() {
       expect(wrappedSimpsonsComparison(threshold), isNull);
       final first = wrappedSimpsonsComparison(threshold + 1)!;
       expect(first.text, contains('63 capítulos'));
+      expect(first.footer, startsWith('Irías por «'));
       expect(first.image, simpsonsEpisodes[63].image);
       final cycle = simpsonsEpisodes.length * 22 * 60;
       expect(
@@ -32,7 +33,7 @@ void main() {
         simpsonsEpisodes.first.image,
       );
       expect(
-        wrappedSimpsonsComparison(2 * cycle + 1320)!.text,
+        wrappedSimpsonsComparison(2 * cycle + 1320)!.footer,
         contains('vuelta 3'),
       );
       expect(
@@ -294,7 +295,8 @@ void main() {
     expect(photoCredit, findsNothing);
     await next();
     expect(find.text('2,1 h'), findsOneWidget);
-    expect(find.textContaining('Viaje medio'), findsOneWidget);
+    expect(find.textContaining('Viaje medio'), findsNothing);
+    expect(find.textContaining('El más largo'), findsNothing);
     expect(
       find.textContaining('el 70 % de la primera película'),
       findsOneWidget,
