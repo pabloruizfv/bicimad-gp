@@ -2,10 +2,38 @@ import 'package:bicimad_social/app/providers.dart';
 import 'package:bicimad_social/features/authentication/domain/bicimad_repository.dart';
 import 'package:bicimad_social/features/authentication/domain/mpass_session.dart';
 import 'package:bicimad_social/features/trips/data/local_community_repository.dart';
+import 'package:bicimad_social/features/trips/data/mock_community_repository.dart';
 import 'package:bicimad_social/features/trips/domain/trip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'la demo carga viajes aislados sin sincronizar ni borrar la sesión real',
+    () async {
+      final remote = _FakeBicimadRepository(session: null);
+      final demo = MockCommunityRepository();
+      final controller = AuthController(
+        remote,
+        LocalCommunityRepository(),
+        demoRepository: demo,
+      );
+      await _waitForRestore(controller);
+      await controller.login(email: 'test', password: 'incorrecta');
+      expect(controller.state.isAuthenticated, isFalse);
+      await controller.login(email: 'test', password: 'test');
+      expect(controller.state.isDemo, isTrue);
+      expect(controller.state.session, isNull);
+      final trips = await demo.getMyTrips();
+      expect(trips, isNotEmpty);
+      expect(trips.first.directDistanceMeters, greaterThan(0));
+      await controller.synchronizeTrips();
+      expect(await controller.deleteMyAccount(), isFalse);
+      await controller.logout();
+      expect(controller.state.isAuthenticated, isFalse);
+      expect(remote.fetchCount, 0);
+      expect(remote.clearSessionCount, 0);
+    },
+  );
   test(
     'restoreSession no repite auto-sync si sincronizo hace menos de 1h',
     () async {

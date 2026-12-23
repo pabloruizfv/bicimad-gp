@@ -15,6 +15,7 @@ import '../../../app/theme.dart';
 import '../../../core/utils/duration_formatters.dart';
 import '../../../shared/widgets/async_state_view.dart';
 import '../domain/wrapped_extras.dart';
+import '../data/simpsons_episodes.dart';
 import '../domain/wrapped_report.dart';
 import 'wrapped_distance_city.dart';
 import 'wrapped_texts.dart';
@@ -138,6 +139,7 @@ class _WrappedStoryState extends State<WrappedStory>
   List<Widget> _slides() {
     final report = widget.report;
     final summary = report.summary;
+    final simpsons = wrappedSimpsonsComparison(summary.totalDurationSeconds);
     if (summary.isEmpty) {
       return [
         _Slide(
@@ -225,7 +227,9 @@ class _WrappedStoryState extends State<WrappedStory>
           format: (value) => wrappedHours(value.round()),
         ),
         title: 'sobre la bici',
-        body: wrappedTimeComparison(summary.totalDurationSeconds),
+        body:
+            simpsons?.text ??
+            wrappedTimeComparison(summary.totalDurationSeconds),
         footer: [
           if (summary.averageTripSeconds != null)
             'Viaje medio: '
@@ -233,11 +237,18 @@ class _WrappedStoryState extends State<WrappedStory>
           'El más largo: '
               '${formatCompactReadableDurationSeconds(summary.longestTripSeconds)}',
         ].join(' · '),
-        bottomVisual: const _WrappedPhoto(
-          'assets/images/el-senor-de-los-anillos.png',
-          aspectRatio: 1002 / 727,
-          semanticLabel: 'Montaje de personajes de El Señor de los Anillos',
-        ),
+        bottomVisual: simpsons != null
+            ? _WrappedPhoto(
+                'assets/simpsons_episodios_imagenes/imagenes/${simpsons.image}',
+                aspectRatio: 16 / 9,
+                semanticLabel: simpsons.title,
+              )
+            : const _WrappedPhoto(
+                'assets/images/el-senor-de-los-anillos.png',
+                aspectRatio: 1002 / 727,
+                semanticLabel:
+                    'Montaje de personajes de El Señor de los Anillos',
+              ),
       ),
       _WhenSlide(report: report),
       _PlacesSlide(report: report),

@@ -33,6 +33,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       (state) => (state.gateStatus, state.needsDisplayName),
     ),
   );
+  final isDemo = ref.watch(demoModeProvider);
   final socialStatus = ref.watch(
     socialAuthControllerProvider.select((state) => state.status),
   );
@@ -44,6 +45,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       authGateStatus: authGateStatus,
       needsDisplayName: needsDisplayName,
       socialStatus: socialStatus,
+      isDemo: isDemo,
     ),
     routes: [
       GoRoute(path: '/', builder: (context, state) => const AuthGate()),
@@ -171,6 +173,7 @@ String? resolveAppRedirect({
   required AuthGateStatus authGateStatus,
   required bool needsDisplayName,
   required SocialAuthStatus socialStatus,
+  bool isDemo = false,
 }) {
   final isRoot = location == '/';
   final isLogin = location == '/login';
@@ -178,6 +181,17 @@ String? resolveAppRedirect({
   final isExperimentalConfig = location == '/experimental-config';
   final isSocialOtp = location == '/social-otp';
   final isSocialOnboarding = location == '/social-onboarding';
+  if (isDemo && authGateStatus == AuthGateStatus.authenticated) {
+    return isRoot ||
+            isLogin ||
+            isDisplayName ||
+            isSocialOtp ||
+            isSocialOnboarding ||
+            location.startsWith('/social-profile/') ||
+            location.startsWith('/head-to-head/')
+        ? '/general'
+        : null;
+  }
   final hasPendingOtp =
       socialStatus == SocialAuthStatus.otpPending ||
       socialStatus == SocialAuthStatus.verifyingOtp;

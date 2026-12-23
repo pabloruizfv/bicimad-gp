@@ -33,7 +33,9 @@ class GeneralScreen extends ConsumerWidget {
     final avatarAsync = ref.watch(selectedAvatarProvider);
     final showMapTiles = ref.watch(stationUsageMapTilesEnabledProvider);
     final displayName = ref.watch(currentDisplayNameProvider);
-    final wrappedYear = wrappedYearOffered(ref.watch(clockProvider)());
+    final wrappedYear = ref.watch(demoModeProvider)
+        ? 2026
+        : wrappedYearOffered(ref.watch(clockProvider)());
     final socialProfile = ref.watch(currentSocialProfileProvider);
     final achievementsAsync = ref.watch(ownAchievementProgressProvider);
     final streak = ref.watch(weeklyStreakProvider).valueOrNull;
@@ -158,6 +160,7 @@ class GeneralScreen extends ConsumerWidget {
                 ),
               ],
             );
+            if (ref.watch(demoModeProvider)) return content;
             return WrappedWelcome(
               year: wrappedYear,
               onOpen: openWrapped,

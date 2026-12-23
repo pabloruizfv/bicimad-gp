@@ -1,3 +1,4 @@
+import '../../../core/utils/geo_utils.dart';
 import '../domain/community_user.dart';
 import '../domain/trip.dart';
 
@@ -357,6 +358,18 @@ Trip _trip(
   DateTime startedAt,
   int durationSeconds,
 ) {
+  const locations = {
+    'MB': (40.4284, -3.6693),
+    'FII': (40.4243, -3.6740),
+    'SOL': (40.4168, -3.7038),
+    'CEB': (40.4114, -3.7087),
+    'LAV': (40.4085, -3.7009),
+    'AM': (40.4277, -3.6958),
+    'QUE': (40.4337, -3.7045),
+    'NM': (40.4466, -3.6921),
+  };
+  final origin = locations[originStationId]!;
+  final destination = locations[destinationStationId]!;
   return Trip(
     id: '$userId-$externalId',
     externalId: externalId,
@@ -367,6 +380,16 @@ Trip _trip(
     destinationStationName: destinationStationName,
     startedAt: startedAt,
     durationSeconds: durationSeconds,
+    originLatitude: origin.$1,
+    originLongitude: origin.$2,
+    destinationLatitude: destination.$1,
+    destinationLongitude: destination.$2,
+    directDistanceMeters: haversineDistanceMeters(
+      fromLatitude: origin.$1,
+      fromLongitude: origin.$2,
+      toLatitude: destination.$1,
+      toLongitude: destination.$2,
+    ),
     isShared: true,
   );
 }

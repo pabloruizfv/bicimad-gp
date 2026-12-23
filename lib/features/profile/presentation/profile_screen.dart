@@ -44,12 +44,14 @@ class ProfileScreen extends ConsumerWidget {
                       children: [
                         InkWell(
                           borderRadius: BorderRadius.circular(36),
-                          onTap: () => _showAvatarPicker(
-                            context,
-                            ref,
-                            selectedAvatar,
-                            socialProfile,
-                          ),
+                          onTap: authState.isDemo
+                              ? null
+                              : () => _showAvatarPicker(
+                                  context,
+                                  ref,
+                                  selectedAvatar,
+                                  socialProfile,
+                                ),
                           child: ProfileAvatar(
                             assetPath: selectedAvatar,
                             radius: 32,
@@ -88,13 +90,15 @@ class ProfileScreen extends ConsumerWidget {
                                     ),
                                     padding: EdgeInsets.zero,
                                     icon: const Icon(Icons.edit_outlined),
-                                    onPressed: () => _renameProfile(
-                                      context,
-                                      ref,
-                                      selectedAvatar,
-                                      socialProfile,
-                                      user?.displayName,
-                                    ),
+                                    onPressed: authState.isDemo
+                                        ? null
+                                        : () => _renameProfile(
+                                            context,
+                                            ref,
+                                            selectedAvatar,
+                                            socialProfile,
+                                            user?.displayName,
+                                          ),
                                   ),
                                 ],
                               ),
@@ -152,20 +156,23 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
-            _SyncSettingsCard(
-              lastSyncAt: authState.lastSyncAt,
-              isSyncing: authState.isSyncing,
-              onSync: () async {
-                await ref
-                    .read(authControllerProvider.notifier)
-                    .synchronizeTrips();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Sincronización completada.')),
-                  );
-                }
-              },
-            ),
+            if (!authState.isDemo)
+              _SyncSettingsCard(
+                lastSyncAt: authState.lastSyncAt,
+                isSyncing: authState.isSyncing,
+                onSync: () async {
+                  await ref
+                      .read(authControllerProvider.notifier)
+                      .synchronizeTrips();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Sincronización completada.'),
+                      ),
+                    );
+                  }
+                },
+              ),
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: () {

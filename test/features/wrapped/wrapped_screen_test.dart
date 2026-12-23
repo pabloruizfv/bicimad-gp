@@ -1,5 +1,6 @@
 import 'package:bicimad_social/app/providers.dart';
 import 'package:bicimad_social/features/trips/domain/trip.dart';
+import 'package:bicimad_social/features/wrapped/data/simpsons_episodes.dart';
 import 'package:bicimad_social/features/wrapped/domain/wrapped_report.dart';
 import 'package:bicimad_social/features/wrapped/domain/wrapped_summary.dart';
 import 'package:bicimad_social/features/wrapped/presentation/wrapped_distance_city.dart';
@@ -13,6 +14,33 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/fakes.dart';
 
 void main() {
+  test(
+    'el maratón empieza pasado el umbral y vuelve al primer episodio en cada vuelta',
+    () {
+      const threshold = trilogySeconds * 5 ~/ 2;
+      expect(wrappedSimpsonsComparison(threshold), isNull);
+      final first = wrappedSimpsonsComparison(threshold + 1)!;
+      expect(first.text, contains('63 capítulos'));
+      expect(first.image, simpsonsEpisodes[63].image);
+      final cycle = simpsonsEpisodes.length * 22 * 60;
+      expect(
+        wrappedSimpsonsComparison(cycle - 1)!.image,
+        simpsonsEpisodes.last.image,
+      );
+      expect(
+        wrappedSimpsonsComparison(cycle)!.image,
+        simpsonsEpisodes.first.image,
+      );
+      expect(
+        wrappedSimpsonsComparison(2 * cycle + 1320)!.text,
+        contains('vuelta 3'),
+      );
+      expect(
+        wrappedSimpsonsComparison(2 * cycle + 1320)!.title,
+        'Bart the Genius',
+      );
+    },
+  );
   test('el Wrapped se ofrece en diciembre y enero', () {
     expect(wrappedYearOffered(DateTime(2026, 12, 1)), 2026);
     expect(wrappedYearOffered(DateTime(2027, 1, 31)), 2026);

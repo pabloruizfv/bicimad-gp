@@ -3,6 +3,7 @@ import '../../achievements/domain/achievement.dart';
 import '../domain/wrapped_extras.dart';
 import '../domain/wrapped_report.dart';
 import '../domain/wrapped_summary.dart';
+import '../data/simpsons_episodes.dart' show trilogySeconds;
 
 class WrappedAwardText {
   const WrappedAwardText({
@@ -179,7 +180,7 @@ String wrappedSoulmateBody(WrappedSoulmate soulmate) {
 String wrappedTimeComparison(int seconds) {
   const firstFilm = 178 * 60;
   const firstTwoFilms = firstFilm + 179 * 60;
-  const trilogy = firstTwoFilms + 201 * 60;
+  const trilogy = trilogySeconds;
   if (seconds >= trilogy) {
     final times = (seconds / trilogy).toStringAsFixed(1);
     final repetitions = times == '1.0'

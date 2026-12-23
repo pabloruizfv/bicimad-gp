@@ -17,7 +17,7 @@ import '../features/authentication/data/real_bicimad_repository.dart';
 import '../features/authentication/data/technical_config_resolver.dart';
 import '../features/authentication/domain/bicimad_repository.dart';
 import '../features/authentication/domain/bicimad_session.dart';
-import '../features/authentication/domain/mpass_session.dart';
+import '../features/trips/data/mock_community_repository.dart';
 import '../features/achievements/domain/achievement.dart';
 import '../features/achievements/domain/achievement_ranking.dart';
 import '../features/achievements/domain/achievement_service.dart';
@@ -87,6 +87,8 @@ final avatarRepositoryProvider = Provider<AvatarRepository>((ref) {
 });
 
 final selectedAvatarProvider = FutureProvider<String>((ref) {
+  if (ref.watch(demoModeProvider))
+    return Future.value(LocalAvatarRepository.defaultAvatarAsset);
   final socialAvatar = ref
       .watch(socialAuthControllerProvider)
       .profile
@@ -225,6 +227,7 @@ final authControllerProvider = StateNotifierProvider<AuthController, AuthState>(
     return AuthController(
       ref.watch(bicimadRepositoryProvider),
       ref.watch(communityRepositoryProvider),
+      demoRepository: ref.watch(demoCommunityProvider),
       socialTripSyncService: ref.watch(socialTripSyncServiceProvider),
       tripHistorySyncService: ref.watch(tripHistorySyncServiceProvider),
       socialSignOut: ref.watch(socialRepositoryProvider).signOut,
@@ -263,9 +266,6 @@ final socialAuthControllerProvider =
         final session = next.session;
         final email = next.rememberedEmail;
         if (next.isDemo) {
-          if (previous?.isAuthenticated == true) {
-            unawaited(controller.resetAfterMpassLogout());
-          }
           return;
         }
         if (next.isAuthenticated && session != null && email != null) {
@@ -278,7 +278,9 @@ final socialAuthControllerProvider =
               mpassUserId: session.externalUserId,
             ),
           );
-        } else if (previous?.isAuthenticated == true && !next.isAuthenticated) {
+        } else if (previous?.isAuthenticated == true &&
+            previous?.isDemo != true &&
+            !next.isAuthenticated) {
           unawaited(controller.resetAfterMpassLogout());
         }
       }, fireImmediately: true);
@@ -293,6 +295,21 @@ final achievementServiceProvider = Provider<AchievementService>((ref) {
   return const AchievementService();
 });
 
+final demoCommunityProvider = Provider((ref) => MockCommunityRepository());
+final demoModeProvider = Provider<bool>(
+  (ref) => ref.watch(authControllerProvider.select((state) => state.isDemo)),
+);
+final activeCommunityProvider = Provider<CommunityRepository>(
+  (ref) => ref.watch(demoModeProvider)
+      ? ref.watch(demoCommunityProvider)
+      : ref.watch(communityRepositoryProvider),
+);
+final activeSocialProvider = Provider<SocialRepository>(
+  (ref) => ref.watch(demoModeProvider)
+      ? const UnavailableSocialRepository()
+      : ref.watch(socialRepositoryProvider),
+);
+
 final ownAchievementProgressProvider = FutureProvider<List<AchievementProgress>>(
   (ref) async {
     final journeys = await ref.watch(myTripsProvider.future);
@@ -300,7 +317,7 @@ final ownAchievementProgressProvider = FutureProvider<List<AchievementProgress>>
     final elevationCalculator = await ref.watch(
       tripElevationCalculatorProvider.future,
     );
-    final repository = ref.watch(socialRepositoryProvider);
+    final repository = ref.watch(activeSocialProvider);
     var persisted = const <UserAchievement>[];
     var rainyJourneys = const <RainyJourneyTime>{};
     final userId = repository.currentUserId;
@@ -333,7 +350,7 @@ final profileAchievementSummariesProvider =
       ref,
       userId,
     ) async {
-      final repository = ref.watch(socialRepositoryProvider);
+      final repository = ref.watch(activeSocialProvider);
       if (!repository.hasSession) {
         return ref.watch(achievementServiceProvider).summaries(const []);
       }
@@ -346,7 +363,7 @@ final achievementRankingProvider =
       ref,
       categoryId,
     ) async {
-      final repository = ref.watch(socialRepositoryProvider);
+      final repository = ref.watch(activeSocialProvider);
       if (!repository.hasSession) {
         return AchievementCommunityRanking(
           categoryId: categoryId,
@@ -360,7 +377,7 @@ final achievementRankingProvider =
 final socialSearchProvider = FutureProvider.family<List<SocialProfile>, String>(
   (ref, query) async {
     final normalized = query.trim();
-    return ref.watch(socialRepositoryProvider).searchProfiles(normalized);
+    return ref.watch(activeSocialProvider).searchProfiles(normalized);
   },
 );
 
@@ -369,19 +386,19 @@ final socialConnectionsProvider =
       ref,
       type,
     ) {
-      return ref.watch(socialRepositoryProvider).getConnections(type);
+      return ref.watch(activeSocialProvider).getConnections(type);
     });
 
 final socialProfileDetailsProvider =
     FutureProvider.family<SocialProfileDetails?, String>((ref, userId) {
-      return ref.watch(socialRepositoryProvider).getProfileDetails(userId);
+      return ref.watch(activeSocialProvider).getProfileDetails(userId);
     });
 
 final headToHeadProvider = FutureProvider.family<HeadToHeadSummary, String>((
   ref,
   otherUserId,
 ) {
-  return ref.watch(socialRepositoryProvider).getHeadToHead(otherUserId);
+  return ref.watch(activeSocialProvider).getHeadToHead(otherUserId);
 });
 
 final myTripsProvider = FutureProvider<List<Trip>>((ref) async {
@@ -394,7 +411,7 @@ final myTripsProvider = FutureProvider<List<Trip>>((ref) async {
   if (!canReadTrips) {
     return const [];
   }
-  return ref.watch(communityRepositoryProvider).getMyTrips();
+  return ref.watch(activeCommunityProvider).getMyTrips();
 });
 
 final myRankingTripsProvider = FutureProvider<List<Trip>>((ref) async {
@@ -407,7 +424,7 @@ final myRankingTripsProvider = FutureProvider<List<Trip>>((ref) async {
   if (!canReadTrips) {
     return const [];
   }
-  return ref.watch(communityRepositoryProvider).getMyRankingTrips();
+  return ref.watch(activeCommunityProvider).getMyRankingTrips();
 });
 
 final myTripStagesProvider = FutureProvider<List<Trip>>((ref) async {
@@ -420,7 +437,7 @@ final myTripStagesProvider = FutureProvider<List<Trip>>((ref) async {
   if (!canReadTrips) {
     return const [];
   }
-  return ref.watch(communityRepositoryProvider).getMyStages();
+  return ref.watch(activeCommunityProvider).getMyStages();
 });
 
 final coverageIntervalsProvider = FutureProvider<List<CoverageInterval>>((
@@ -435,7 +452,7 @@ final coverageIntervalsProvider = FutureProvider<List<CoverageInterval>>((
   if (!canReadTrips) {
     return const [];
   }
-  return ref.watch(communityRepositoryProvider).getCoverageIntervals();
+  return ref.watch(activeCommunityProvider).getCoverageIntervals();
 });
 
 final tripHistorySyncStateProvider = FutureProvider<TripHistorySyncState>((
@@ -448,7 +465,7 @@ final tripHistorySyncStateProvider = FutureProvider<TripHistorySyncState>((
   if (!isAuthenticated) {
     return const TripHistorySyncState.initial();
   }
-  return ref.watch(communityRepositoryProvider).getTripHistorySyncState();
+  return ref.watch(activeCommunityProvider).getTripHistorySyncState();
 });
 
 final generalTripMetricsProvider = FutureProvider<GeneralTripMetrics>((
@@ -494,7 +511,7 @@ final sharedTripsProvider = FutureProvider<List<Trip>>((ref) async {
   if (!canReadTrips) {
     return const [];
   }
-  return ref.watch(communityRepositoryProvider).getSharedTrips();
+  return ref.watch(activeCommunityProvider).getSharedTrips();
 });
 
 final communityUsersProvider = FutureProvider<List<CommunityUser>>((ref) async {
@@ -506,7 +523,7 @@ final communityUsersProvider = FutureProvider<List<CommunityUser>>((ref) async {
   if (!canReadTrips) {
     return const [];
   }
-  return ref.watch(communityRepositoryProvider).getCommunityUsers();
+  return ref.watch(activeCommunityProvider).getCommunityUsers();
 });
 
 final routeRankingProvider = FutureProvider.family<RouteRanking, RouteKey>((
@@ -523,7 +540,7 @@ final routeRankingProvider = FutureProvider.family<RouteRanking, RouteKey>((
     throw StateError('No hay una sesion activa.');
   }
   return ref
-      .watch(communityRepositoryProvider)
+      .watch(activeCommunityProvider)
       .getRouteRanking(
         originStationId: routeKey.originStationId,
         destinationStationId: routeKey.destinationStationId,
@@ -557,7 +574,7 @@ final routeTripsProvider = FutureProvider.family<List<Trip>, RouteKey>((
     return const [];
   }
   return ref
-      .watch(communityRepositoryProvider)
+      .watch(activeCommunityProvider)
       .getTripsForRoute(
         originStationId: routeKey.originStationId,
         destinationStationId: routeKey.destinationStationId,
@@ -570,7 +587,7 @@ final routeCommunityRankingProvider =
       routeKey,
     ) async {
       ref.watch(tripDataRevisionProvider);
-      final repository = ref.watch(socialRepositoryProvider);
+      final repository = ref.watch(activeSocialProvider);
       if (!repository.hasSession) {
         return const CommunityRouteRanking(entries: []);
       }
@@ -811,6 +828,7 @@ class AuthController extends StateNotifier<AuthState> {
   AuthController(
     this._bicimadRepository,
     this._communityRepository, {
+    MockCommunityRepository? demoRepository,
     SocialTripSyncService? socialTripSyncService,
     TripHistorySyncService? tripHistorySyncService,
     Future<void> Function()? socialSignOut,
@@ -818,7 +836,8 @@ class AuthController extends StateNotifier<AuthState> {
     Future<void> Function()? localPersonalDataDeletion,
     void Function()? onTripDataChanged,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now,
+  }) : _demoRepository = demoRepository ?? MockCommunityRepository(),
+       _now = now ?? DateTime.now,
        // Public parameter names keep test and provider composition readable.
        // ignore: prefer_initializing_formals
        _socialTripSyncService = socialTripSyncService,
@@ -841,6 +860,7 @@ class AuthController extends StateNotifier<AuthState> {
     Future<void>.microtask(restoreSession);
   }
 
+  final MockCommunityRepository _demoRepository;
   final BicimadRepository _bicimadRepository;
   final CommunityRepository _communityRepository;
   final SocialTripSyncService? _socialTripSyncService;
@@ -854,32 +874,29 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void> login({required String email, required String password}) async {
     BicimadDiagnostics.log('auth', 'submit_started');
     state = state.copyWith(isLoading: true, clearError: true);
-    if (email.trim().toLowerCase() == 'test' && password == 'test') {
+    if (email.trim().toLowerCase() == 'test') {
+      if (password != 'test') {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: 'La contraseña de la demo es test.',
+        );
+        return;
+      }
       try {
-        final session = MpassSession(
-          accessToken: 'demo-access-token',
-          idUser: 'demo-test-user',
-          tokenSecExpiration: 86400,
-          obtainedAt: _now(),
+        final user = await _demoRepository.createOrRecoverUser(
+          externalUserId: mockCurrentExternalUserId,
         );
-        final user = await _communityRepository.createOrRecoverUser(
-          externalUserId: session.externalUserId,
-        );
-        final demoTrips = mockTrips
-            .where((trip) => trip.userId == mockCurrentUserId)
-            .map((trip) => trip.copyWith(userId: session.externalUserId))
-            .toList(growable: false);
-        await _communityRepository.replaceMyTrips(demoTrips);
+        await _demoRepository.updateDisplayName('Usuario demo');
         state = AuthState(
           gateStatus: AuthGateStatus.authenticated,
-          session: session,
+          session: null,
           user: user.copyWith(displayName: 'Usuario demo'),
           lastSyncAt: _now(),
           isLoading: false,
           isSyncing: false,
           syncProgress: null,
           errorMessage: null,
-          rememberedEmail: 'test',
+          rememberedEmail: state.rememberedEmail,
           isDemo: true,
         );
         _onTripDataChanged?.call();
@@ -1054,7 +1071,8 @@ class AuthController extends StateNotifier<AuthState> {
       return;
     }
     final trimmedName = displayName.trim();
-    await _communityRepository.updateDisplayName(trimmedName);
+    await (state.isDemo ? _demoRepository : _communityRepository)
+        .updateDisplayName(trimmedName);
     state = state.copyWith(
       user: currentUser.copyWith(displayName: trimmedName),
       clearError: true,
@@ -1114,6 +1132,7 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<void> disconnect() async {
+    if (state.isDemo) return logout();
     await _signOutSocialBestEffort();
     await _bicimadRepository.disconnect();
     await _communityRepository.clear();
@@ -1121,6 +1140,11 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
+    if (state.isDemo) {
+      await _demoRepository.clear();
+      state = AuthState.unauthenticated(rememberedEmail: state.rememberedEmail);
+      return;
+    }
     // Keep the device's Supabase refresh session so the same MPass account can
     // return without requesting another OTP. A different MPass email is still
     // rejected and signs out the social session in SocialAuthController.
@@ -1332,7 +1356,7 @@ final wrappedReportProvider = FutureProvider.family<WrappedReport, int>((
   );
 
   var network = WrappedNetwork.empty;
-  final repository = ref.watch(socialRepositoryProvider);
+  final repository = ref.watch(activeSocialProvider);
   if (!summary.isEmpty && repository.hasSession) {
     try {
       network = await repository.getWrappedNetwork(year);

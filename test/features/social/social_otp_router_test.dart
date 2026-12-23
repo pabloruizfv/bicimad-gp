@@ -4,6 +4,20 @@ import 'package:bicimad_social/features/social/application/social_auth_controlle
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('la demo abre Mi Perfil y permite navegar sin registro social', () {
+    for (final status in SocialAuthStatus.values) {
+      String? redirect(String path) => resolveAppRedirect(
+        location: path,
+        authGateStatus: AuthGateStatus.authenticated,
+        needsDisplayName: false,
+        socialStatus: status,
+        isDemo: true,
+      );
+      expect(redirect('/login'), '/general');
+      expect(redirect('/'), '/general');
+      expect(redirect('/wrapped/2026'), isNull);
+    }
+  });
   test('restauracion social permanece en la pantalla neutra', () {
     expect(
       resolveAppRedirect(

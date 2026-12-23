@@ -38,6 +38,12 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(demoModeProvider)) {
+      return const Scaffold(
+        appBar: MenuAppBar(title: Text('Comunidad')),
+        body: Center(child: Text('Entra con tu cuenta para ver la comunidad.')),
+      );
+    }
     return DefaultTabController(
       length: 4,
       initialIndex: widget.initialTab.index,
